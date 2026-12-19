@@ -10,6 +10,7 @@ let html = fs.readFileSync(path.join(ROOT, 'renderer', 'panel.html'), 'utf8');
 html = html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '')
   .replace('href="panel.css">', 'href="../renderer/panel.css"><link rel="stylesheet" href="fonts/face.css"><style>*{animation:none!important;transition:none!important}</style>')
   .replace('<script src="aivot.js"></script>', '<script>window.aivot = parent.makeMock();</script><script src="../renderer/aivot.js"></script>')
+  .replace('<script src="player.js"></script>', '<script src="../renderer/player.js"></script>')
   .replace('<script src="panel.js"></script>', '<script src="../renderer/panel.js"></script>');
 fs.writeFileSync(path.join(__dirname, 'panel-frame.html'), html);
 fs.writeFileSync(path.join(__dirname, 'fonts', 'face.css'), '@font-face{font-family:"Lexend";src:url(lexend-latin.woff2) format("woff2");font-weight:100 900}');

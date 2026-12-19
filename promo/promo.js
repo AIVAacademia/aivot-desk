@@ -50,9 +50,11 @@ const S = {
   ],
   focusLog: {},
   undo: [],
-  settings: { organizeDir: 'C:\\Users\\Ana\\Desktop', autoHide: true, autoBreak: true, launchAtLogin: true, focusGoal: 90 },
+  playlist: [],
+  settings: { organizeDir: 'C:\\Users\\Ana\\Desktop', autoHide: true, autoBreak: true, launchAtLogin: true, focusGoal: 90, onboarded: true, folderIcons: true, musicWithFocus: true, musicVolume: 0.6 },
 };
 let forced = null;
+let musicOn = false;
 let flash = null;
 
 function seed() {
@@ -71,6 +73,7 @@ function expr() {
   if (flash && flash.until > Date.now()) return flash.expr;
   if (S.timer.mode === 'focus') return S.timer.paused ? 'normal' : 'focus';
   if (S.timer.mode === 'break') return 'happy';
+  if (musicOn) return 'music';
   return 'normal';
 }
 const setFlash = (e, ms) => { flash = { expr: e, until: Date.now() + ms }; };
@@ -89,6 +92,9 @@ function stateData() {
     },
     settings: S.settings,
     undo: S.undo,
+    playlist: S.playlist,
+    version: '1.3.0',
+    icons: ICONS,
     platform: 'win32',
   };
 }
@@ -108,6 +114,7 @@ function startTimer(mode, min) {
   changed();
 }
 
+const ICONS = [['aivot','AIVOT'],['imagenes','Imágenes'],['documentos','Documentos'],['videos','Videos'],['audio','Audio'],['comprimidos','Comprimidos'],['instaladores','Instaladores'],['codigo','Código'],['otros','Otros'],['trabajo','Trabajo'],['estudios','Estudios'],['proyectos','Proyectos'],['juegos','Juegos'],['favoritos','Favoritos'],['finanzas','Finanzas'],['personal','Personal']].map(([id, name]) => ({ id, name }));
 const GROUPS = {
   Imágenes: ['captura 1.png', 'captura 2.png', 'foto perfil.jpg', 'meme.gif', 'logo final FINAL.png', 'IMG_2031.heic', 'fondo.webp', 'captura 3.png', 'diagrama.png', 'banner.jpg', 'IMG_2032.heic'],
   Documentos: ['tarea final.docx', 'notas.txt', 'presupuesto.xlsx', 'CV 2026.pdf', 'contrato.pdf', 'resumen clase.docx', 'boleta.pdf', 'lista.xlsx', 'guía.pdf', 'apuntes.md'],
@@ -150,6 +157,11 @@ function runCommand(text) {
       setFlash('happy', 2500); changed();
       return { ok: true, message: `${h.name}: ${h.log[k]}/${h.goal} hoy. 💧`, tab: 'habitos' };
     }
+    case 'musicPlay':
+      musicOn = true;
+      emit('player', { cmd: 'play', arg: c.ambient || 'music' });
+      changed();
+      return { ok: true, message: 'Poniendo lluvia 🎧' };
     case 'organize':
       return { ok: true, message: 'Mira lo que puedo ordenar. No borro nada y puedes deshacer.', tab: 'ordenar', action: 'preview' };
     default:
@@ -171,7 +183,7 @@ function frame() {
   const t = performance.now() / 1000;
   const e = expr();
   bot.setExpr(e);
-  const a = Math.sin(t * 1.7 * swingSpeed) * swingAmp + (e === 'alert' ? Math.sin(t * 24) * 3 : 0);
+  const a = e === 'music' ? Math.sin(t * Math.PI * 1.66) * 6 : Math.sin(t * 1.7 * swingSpeed) * swingAmp + (e === 'alert' ? Math.sin(t * 24) * 3 : 0);
   rig.style.transform = `translateY(${drop}px) rotate(${a.toFixed(2)}deg)`;
   // los ojos miran al cursor (o al punto que digamos)
   const head = { x: SCREEN.x + 500, y: SCREEN.y + 150 + drop };
@@ -334,20 +346,30 @@ async function run() {
   // 2 · Sigue la mirada
   curEl.style.opacity = 1;
   title('Te sigue', 'con la mirada', true);
-  await moveTo(180, 1200, 800);
-  await moveTo(930, 900, 900);
-  await moveTo(560, 1650, 800);
-  await sleep(200);
+  await moveTo(180, 1200, 750);
+  await moveTo(930, 900, 800);
+  await moveTo(560, 1650, 700);
 
-  // 3 · Foco
-  title('Foco de', '40 minutos');
+  // 3 · Música
+  title('Pon música', 'y se anima', true);
   await moveTo(SCREEN.x + 500, SCREEN.y + 190, 600);
   await click();
   await showPanel(true);
+  await type('pon lluvia', 50);
+  mark('rain');
+  await sleep(900);
+  await clickIn('.tabs [data-tab="musica"]', 500);
+  caption('O tus propias canciones 🎶');
+  await sleep(2000);
+  caption('');
+  await clickIn('.tabs [data-tab="hoy"]', 450);
+
+  // 4 · Foco
+  title('Foco de', '40 minutos');
   await type('foco de 40 minutos');
-  await sleep(1400);
-  caption('Él cuida el tiempo');
   await sleep(1300);
+  caption('Él cuida el tiempo');
+  await sleep(1200);
   caption('');
 
   // 4 · Recordatorios en lenguaje natural
@@ -360,9 +382,7 @@ async function run() {
   await type('tomé un vaso de agua', 40);
   await sleep(700);
   await clickIn('.habits li:first-child .plus', 500);
-  await sleep(500);
-  await clickIn('.habits li:first-child .plus', 300);
-  await sleep(1100);
+  await sleep(900);
 
   // 6 · Ordenar el escritorio
   await showPanel(false);
@@ -391,7 +411,22 @@ async function run() {
   setFlash('celebrate', 2500);
   confetti(90);
   await tween(240, (k) => { folder.style.transform = `scale(${1 + 0.15 * Math.sin(k * Math.PI)})`; });
-  await sleep(1100);
+  await sleep(1000);
+
+  // 6b · Iconos para carpetas
+  title('Con iconos', 'nuevos 📁', true);
+  await tween(200, (k) => { folder.style.opacity = 1 - k; });
+  const grid = $('#igrid');
+  ICONS.forEach((i) => { const d = document.createElement('div'); d.innerHTML = `<img src="../assets/folders/${i.id}.png" alt="">`; d.append(i.name); grid.append(d); });
+  [...grid.children].forEach((d, n) => setTimeout(() => { if (n % 3 === 0) mark('pop'); tween(300, (k) => { d.style.opacity = k; d.style.transform = `scale(${0.4 + 0.6 * k})`; }, ease.back); }, n * 70));
+  await moveTo(300, 1500, 600);
+  await sleep(1700);
+  caption('16 para elegir');
+  await sleep(1500);
+  caption('');
+  await tween(250, (k) => { grid.style.opacity = 1 - k; });
+  folder.style.opacity = 1;
+  folder.style.transform = 'none';
 
   // 7 · Seguro
   title('Sin borrar', 'nada', true);
@@ -399,6 +434,7 @@ async function run() {
   await click();
   await showPanel(true);
   await sleep(300);
+  await clickIn('.tabs [data-tab="ordenar"]', 400);
   pdoc().querySelector('#orgHistory').scrollIntoView();
   caption('Y si te arrepientes: deshacer ↩');
   await moveTo(panelPoint('#orgHistory .btn').x, panelPoint('#orgHistory .btn').y, 700);
@@ -409,6 +445,8 @@ async function run() {
 
   // 8 · Se duerme
   S.timer.mode = 'idle';
+  musicOn = false;
+  emit('player', { cmd: 'pause' });
   changed();
   title('Si no lo usas…', 'se duerme', true);
   await moveTo(1020, 1860, 600);
@@ -442,9 +480,12 @@ async function run() {
   const cta = $('#cta');
   await tween(450, (k) => { cta.style.opacity = k; cta.querySelector('.logo').style.transform = `scale(${0.7 + 0.3 * k})`; }, ease.back);
   ctaBot.setExpr('happy');
-  await sleep(1300);
+  const free = cta.querySelector('.free');
+  mark('pop');
+  await tween(350, (k) => { free.style.transform = `scale(${0.5 + 0.5 * k})`; }, ease.back);
+  await sleep(1200);
   ctaBot.setExpr('normal');
-  await sleep(2400);
+  await sleep(3000);
   window.__sfx = SFX;
   window.__done = true;
 }

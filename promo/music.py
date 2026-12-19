@@ -1,7 +1,8 @@
 """Música original y efectos para el promo, sintetizados con numpy.
-Uso: python3 music.py out/sfx.json out/audio.wav
+Uso: python3 music.py out/sfx.json out/audio.wav [--solo-efectos]
 """
 import json, sys, wave
+SOLO_SFX = "--solo-efectos" in sys.argv
 import numpy as np
 
 SR = 44100
@@ -127,6 +128,17 @@ def bell(m, l, vol):
     f = midi(m)
     return (np.sin(2 * np.pi * f * tt) + 0.4 * np.sin(2 * np.pi * f * 2.76 * tt)) * np.exp(-tt * 5) * vol
 
+def rain(l, vol):
+    """Lluvia suave: ruido filtrado con gotas, que entra y se apaga."""
+    n = int(l * SR)
+    hiss = rng.standard_normal(n)
+    hiss = lowpass(hiss, 0.25) - lowpass(hiss, 0.03)
+    drops = np.zeros(n)
+    for i in rng.integers(0, n - 2000, int(l * 40)):
+        drops[i:i + 600] += np.sin(np.arange(600) * rng.uniform(0.15, 0.4)) * np.exp(-np.arange(600) / 90) * rng.uniform(0.2, 0.6)
+    shape = np.minimum(1, np.minimum(np.arange(n) / (0.4 * SR), (n - np.arange(n)) / (1.4 * SR)))
+    return (hiss * 1.6 + drops * 0.5) * shape * vol
+
 SOUNDS = {
     "pop": lambda: sweep(500, 1300, 0.09, 0.22),
     "click": lambda: sweep(2200, 1500, 0.025, 0.25),
@@ -139,13 +151,14 @@ SOUNDS = {
     "tada": lambda: sum(np.pad(bell(m, 0.6, 0.12), (int(i * 0.07 * SR), int((3 - i) * 0.07 * SR))) for i, m in enumerate([72, 76, 79, 84])),
     "ding": lambda: bell(84, 1.0, 0.22) + np.pad(bell(79, 1.0, 0.2), (int(0.16 * SR), 0))[: int(SR)],
     "outro": lambda: noise_whoosh(0.7, 0.5, True),
+    "rain": lambda: rain(3.2, 0.16),
 }
 for e in info["sfx"]:
     fn = SOUNDS.get(e["type"])
     if fn:
         add(sfx, fn(), e["t"] / 1000)
 
-mix = music * 0.85 + sfx
+mix = sfx if SOLO_SFX else music * 0.85 + sfx
 fade = int(0.8 * SR)
 mix[-fade:] *= np.linspace(1, 0, fade)
 mix /= max(1e-9, np.abs(mix).max()) / 0.89
