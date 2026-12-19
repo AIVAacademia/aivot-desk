@@ -30,7 +30,8 @@ test('ordena, no toca accesos directos y deshace todo', () => {
   // Las carpetas creadas pueden tener icono: no deben impedir que deshacer las limpie
   fs.writeFileSync(path.join(dir, org.TARGET, 'Audio', 'desktop.ini'), '[.ShellClassInfo]');
   fs.writeFileSync(path.join(dir, org.TARGET, 'Audio', '.aivot-icon.ico'), 'ico');
-  fs.writeFileSync(path.join(dir, org.TARGET, 'Videos', 'Icon\r'), '');
+  if (process.platform === 'darwin' || process.platform === 'linux') fs.writeFileSync(path.join(dir, org.TARGET, 'Videos', 'Icon\r'), '');
+  else fs.writeFileSync(path.join(dir, org.TARGET, 'Videos', 'desktop.ini'), '[.ShellClassInfo]');
 
   org.undo(rec2);
   const u = org.undo(rec);

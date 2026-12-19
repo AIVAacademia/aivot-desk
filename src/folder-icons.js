@@ -150,8 +150,9 @@ async function removeIcon(dir, platform = process.platform) {
     return;
   }
   if (platform === 'darwin') {
-    const script = 'function run(a){ObjC.import("AppKit");$.NSWorkspace.sharedWorkspace.setIconForFileOptions(null,a[0],0);}';
-    await run('osascript', ['-l', 'JavaScript', '-e', script, dir]);
+    // macOS guarda el icono de una carpeta en el archivo oculto «Icon\r»: al borrarlo vuelve el de siempre
+    const f = path.join(dir, 'Icon\r');
+    if (fs.existsSync(f)) fs.unlinkSync(f);
     return;
   }
   await run('gio', ['set', '-t', 'unset', dir, 'metadata::custom-icon']);
