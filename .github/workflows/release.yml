@@ -1,7 +1,10 @@
-# Arma los instaladores y los publica en "Releases" cada vez que se sube una etiqueta v1.2.3
+# Arma los instaladores y los publica en "Releases".
+# Se lanza desde GitHub: pestaña Actions → «Publicar versión» → Run workflow
+# (o subiendo una etiqueta v1.2.3). Usa el número de versión de package.json.
 name: Publicar versión
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 

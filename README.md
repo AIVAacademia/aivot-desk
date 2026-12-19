@@ -56,9 +56,10 @@ El instalador de Windows lo agrega solo (`build/installer.nsh`) y lo quita al de
 ## Publicar una versión nueva (con actualizaciones automáticas)
 
 1. Sube el número en `package.json`, por ejemplo `"version": "1.3.0"`.
-2. Crea y sube la etiqueta: `git tag v1.3.0 && git push --tags`.
-3. GitHub Actions arma los instaladores de Windows, Mac y Linux y los publica en **Releases**.
-4. Las apps ya instaladas encuentran la versión nueva, la descargan en segundo plano y la instalan al cerrarse.
+2. Sube el cambio a `main`.
+3. En GitHub entra a **Actions → «Publicar versión» → Run workflow**. También funciona subiendo una etiqueta: `git tag v1.3.0 && git push --tags`.
+4. GitHub Actions arma los instaladores de Windows, Mac y Linux y los publica en **Releases**.
+5. Las apps ya instaladas encuentran la versión nueva, la descargan en segundo plano y la instalan al cerrarse.
 
 En Mac, la actualización automática solo funciona si la app está firmada. En Windows y Linux funciona sin firma.
 
