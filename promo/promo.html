@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>AIVOT Desk · promo</title>
+<style>
+  @font-face { font-family: "Lexend"; src: url(fonts/lexend-latin.woff2) format("woff2"); font-weight: 100 900; }
+  html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #050B1A; font-family: Lexend, sans-serif; color: #EAF2FF; }
+  #stage { position: absolute; inset: 0; background: radial-gradient(1200px 900px at 50% 0%, #10306E 0%, #081226 55%, #050B1A 100%); }
+  #grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(92,225,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(92,225,255,.05) 1px, transparent 1px); background-size: 60px 60px; mask-image: linear-gradient(#000, transparent 40%); }
+
+  #head { position: absolute; left: 0; right: 0; top: 110px; height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transform-origin: 50% 50%; }
+  #h1 { font-weight: 800; font-size: 64px; letter-spacing: 3px; text-transform: uppercase; color: #fff; }
+  #h2 { font-weight: 900; font-size: 112px; line-height: 1.02; letter-spacing: 2px; text-transform: uppercase; color: #5CE1FF; text-shadow: 0 0 28px rgba(92,225,255,.55); }
+  #h2.small { font-size: 88px; }
+
+  #screen { position: absolute; left: 40px; top: 430px; width: 1000px; height: 1460px; border-radius: 40px; overflow: hidden;
+    background: radial-gradient(900px 700px at 70% 80%, #1C5FC4 0%, transparent 60%), radial-gradient(700px 600px at 10% 20%, #0F3A7A 0%, transparent 60%), #0A1838;
+    box-shadow: 0 0 0 3px #1E3260, 0 30px 80px rgba(0,0,0,.6); }
+  #screen::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.06) 2px, transparent 2.5px); background-size: 44px 44px; }
+  #notch { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 300px; height: 52px; background: #000; border-radius: 0 0 26px 26px; display: flex; align-items: center; justify-content: center; font: 600 22px Lexend; color: #cfd8ea; z-index: 5; }
+
+  #rig { position: absolute; left: 500px; top: 40px; width: 210px; margin-left: -105px; transform-origin: 105px 0; z-index: 4; }
+  #cord { width: 6px; height: 50px; margin: 0 auto; background: repeating-linear-gradient(#c9d6ee 0 8px, #8ea4cc 8px 14px); border-radius: 3px; }
+  #bot { width: 210px; height: 245px; margin-top: -24px; }
+  #bot svg { width: 100%; height: 100%; filter: drop-shadow(0 14px 24px rgba(0,0,0,.45)); }
+  #badge { position: absolute; left: 50%; top: 252px; transform: translateX(-50%); font: 700 30px/1 ui-monospace, Menlo, monospace; background: #0A1430; border: 3px solid #5CE1FF; padding: 10px 20px; border-radius: 999px; box-shadow: 0 0 22px rgba(92,225,255,.5); white-space: nowrap; display: none; }
+
+  #panelWrap { position: absolute; left: 192px; top: 400px; width: 440px; height: 620px; transform-origin: 0 0; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 0 2px #2a4a8a; z-index: 3; opacity: 0; }
+  #panel { width: 440px; height: 620px; border: 0; display: block; }
+
+  #files { position: absolute; inset: 0; z-index: 2; }
+  .file { position: absolute; width: 96px; text-align: center; font: 500 15px Lexend; color: #e6eeff; text-shadow: 0 1px 3px #000; }
+  .file .ic { width: 62px; height: 78px; margin: 0 auto 6px; border-radius: 6px 20px 6px 6px; position: relative; box-shadow: 0 6px 14px rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; box-sizing: border-box; font: 800 14px Lexend; color: #fff; }
+  .file .ic::after { content: ""; position: absolute; right: 0; top: 0; width: 20px; height: 20px; background: rgba(255,255,255,.45); border-radius: 0 20px 0 6px; }
+  #folder { position: absolute; left: 430px; top: 1180px; width: 140px; text-align: center; font: 600 17px Lexend; color: #fff; text-shadow: 0 1px 3px #000; z-index: 2; opacity: 0; }
+  #folder .f { width: 120px; height: 92px; margin: 0 auto 8px; background: linear-gradient(#FFD66B, #F2A900); border-radius: 10px; position: relative; box-shadow: 0 10px 24px rgba(0,0,0,.4); }
+  #folder .f::before { content: ""; position: absolute; left: 0; top: -14px; width: 50px; height: 20px; background: #F2B728; border-radius: 8px 8px 0 0; }
+  #folder .f b { position: absolute; inset: 0; display: grid; place-items: center; font: 900 20px Lexend; color: #7a4f00; }
+
+  #toast { position: absolute; right: 40px; bottom: 60px; width: 760px; padding: 28px 30px !important; background: #16223F; border: 1px solid #2c4479; border-radius: 18px; padding: 20px 22px; display: flex; gap: 18px; align-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.6); z-index: 6; opacity: 0; }
+  #toast .ti { width: 96px; height: 96px; border-radius: 14px; background: linear-gradient(160deg, #1C5FC4, #081226); display: grid; place-items: center; flex: none; }
+  #toast .ti div { width: 80px; height: 90px; }
+  #toast small { color: #93A6CB; font-size: 24px; display: block; }
+  #toast b { font-size: 36px; display: block; margin: 2px 0; }
+  #toast span { font-size: 32px; color: #cfe0ff; }
+
+  #cursor { position: absolute; left: 0; top: 0; width: 54px; height: 54px; z-index: 50; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+  #ripple { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 50%; border: 4px solid #5CE1FF; z-index: 49; opacity: 0; pointer-events: none; }
+
+  #cap { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); background: #3DDC97; color: #04231A; font: 800 34px Lexend; padding: 12px 26px; border-radius: 12px; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; z-index: 40; opacity: 0; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+
+  #confetti { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+
+  #cta { position: absolute; inset: 0; z-index: 60; background: radial-gradient(900px 900px at 50% 40%, #12408A 0%, #081226 60%, #050B1A 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; }
+  #cta .logo { width: 380px; height: 380px; border-radius: 90px; background: linear-gradient(160deg, #1C5FC4, #081226); display: grid; place-items: center; box-shadow: 0 0 80px rgba(92,225,255,.35), 0 0 0 4px rgba(92,225,255,.4); }
+  #cta .logo div { width: 300px; height: 340px; }
+  #cta h1 { font: 900 120px/1 Lexend; margin: 70px 0 10px; letter-spacing: 3px; }
+  #cta h1 i { font-style: normal; color: #5CE1FF; text-shadow: 0 0 30px rgba(92,225,255,.6); }
+  #cta p { font: 500 40px Lexend; color: #cfe0ff; margin: 8px 0 40px; }
+  #cta .chips { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; max-width: 900px; }
+  #cta .chips span { border: 2px solid #5CE1FF; color: #5CE1FF; border-radius: 99px; padding: 10px 24px; font: 700 30px Lexend; }
+  #cta .by { margin-top: 90px; font: 600 34px Lexend; color: #fff; }
+  #cta .by b { color: #5CE1FF; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div id="head"><div id="h1"></div><div id="h2"></div></div>
+  <div id="screen">
+    <div id="notch">15:30</div>
+    <div id="files"></div>
+    <div id="folder"><div class="f"><b>AIVOT</b></div>Ordenado por AIVOT</div>
+    <div id="rig"><div id="cord"></div><div id="bot"></div><div id="badge"></div></div>
+    <div id="panelWrap"><iframe id="panel"></iframe></div>
+    <div id="toast"><div class="ti"><div id="toastBot"></div></div><div><small>AIVOT Desk · ahora</small><b>AIVOT te recuerda</b><span>Pagar la luz 💡</span></div></div>
+  </div>
+  <canvas id="confetti" width="1080" height="1920"></canvas>
+  <div id="cap"></div>
+  <div id="ripple"></div>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M3 2 L3 19 L7.5 15 L10.5 22 L13.5 20.8 L10.6 14 L17 14 Z" fill="#fff" stroke="#0A1430" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <div id="cta">
+    <div class="logo"><div id="ctaBot"></div></div>
+    <h1>AIVOT <i>DESK</i></h1>
+    <p>Tu compañero de escritorio</p>
+    <div class="chips"><span>Foco</span><span>Recordatorios</span><span>Tareas</span><span>Hábitos</span><span>Orden</span></div>
+    <div class="by">Hecho por <b>AIVA Academia</b> · aivaacademia.com</div>
+  </div>
+</div>
+<script src="../renderer/aivot.js"></script>
+<script src="promo.js"></script>
+</body>
+</html>

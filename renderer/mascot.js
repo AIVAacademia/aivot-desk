@@ -1,0 +1,78 @@
+/* Ventana de la mascota: cuelga, se balancea, sigue el cursor y abre el panel con un clic. */
+const bot = AIVOT.mount(document.getElementById('bot'));
+const rig = document.getElementById('rig');
+const badge = document.getElementById('badge');
+
+// Balanceo (con JS para que también funcione con reloj controlado en la grabación del promo)
+let swingAmp = 4;
+let swingSpeed = 1;
+function swing() {
+  const t = Date.now() / 1000;
+  // con música, AIVOT se mece al ritmo (~100 bpm)
+  const a = bot.expr === 'music'
+    ? Math.sin(t * Math.PI * 1.66) * 6
+    : Math.sin(t * 1.7 * swingSpeed) * swingAmp + (bot.expr === 'alert' ? Math.sin(t * 22) * 3 : 0);
+  rig.style.transform = `rotate(${a.toFixed(2)}deg)`;
+  requestAnimationFrame(swing);
+}
+requestAnimationFrame(swing);
+
+function fmt(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+aivot.on('tick', ({ timer, expr }) => {
+  bot.setExpr(expr);
+  swingAmp = expr === 'sleep' ? 1.5 : expr === 'focus' ? 2 : 4;
+  swingSpeed = expr === 'sleep' ? 0.5 : 1;
+  if (timer.mode === 'idle') {
+    badge.className = 'hit';
+  } else {
+    badge.className = 'hit on' + (timer.mode === 'break' ? ' brk' : '');
+    badge.textContent = (timer.paused ? '⏸ ' : '') + fmt(timer.paused ? timer.remaining : timer.endsAt - Date.now());
+  }
+});
+
+aivot.on('cursor', ({ dx, dy }) => bot.look(dx, dy));
+
+// Clic = abrir panel; arrastrar = mover; clic derecho = menú
+let down = null;
+let moved = false;
+const hit = document.getElementById('bot');
+hit.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  down = { x: e.screenX, y: e.screenY };
+  moved = false;
+  hit.setPointerCapture(e.pointerId);
+});
+hit.addEventListener('pointermove', (e) => {
+  if (!down) return;
+  const dx = e.screenX - down.x;
+  const dy = e.screenY - down.y;
+  if (!moved && Math.hypot(dx, dy) < 5) return;
+  moved = true;
+  aivot.invoke('mascot:drag', { dx, dy });
+  down = { x: e.screenX, y: e.screenY };
+});
+hit.addEventListener('pointerup', () => {
+  if (!down) return;
+  if (moved) aivot.invoke('mascot:dragEnd');
+  else aivot.invoke('panel:toggle');
+  down = null;
+});
+badge.addEventListener('click', () => aivot.invoke('panel:toggle'));
+// No abrir archivos soltados encima de AIVOT
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+window.addEventListener('contextmenu', (e) => { e.preventDefault(); aivot.invoke('mascot:menu'); });
+
+// Las zonas transparentes dejan pasar el clic a las ventanas de abajo
+let over = null;
+window.addEventListener('mousemove', (e) => {
+  const now = !!e.target.closest('.hit') || !!down;
+  if (now !== over) {
+    over = now;
+    aivot.invoke('mascot:ignore', !now);
+  }
+});

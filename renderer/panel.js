@@ -1,0 +1,422 @@
+/* Panel de AIVOT */
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+
+const mini = AIVOT.mount($('#miniBot'));
+let S = null;
+let preset = { mode: 'focus', min: 25 };
+
+/* ---------- Pestañas ---------- */
+function go(tab) {
+  $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('.tab').forEach((t) => t.classList.toggle('on', t.id === 'tab-' + tab));
+  if (tab === 'ordenar') $('#orgResult').replaceChildren();
+}
+$$('.tabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+$$('[data-go]').forEach((c) => c.addEventListener('click', () => go(c.dataset.go)));
+aivot.on('goto', (t) => {
+  if (t === 'focus-input') return $('#cmdIn').focus();
+  go(t);
+  if (t === 'ordenar') preview();
+});
+$('#hideBtn').addEventListener('click', () => aivot.invoke('panel:hide'));
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') aivot.invoke('panel:hide'); });
+
+/* ---------- Temporizador ---------- */
+const fmt = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+};
+const CIRC = 2 * Math.PI * 52;
+
+$$('.chip[data-mode]').forEach((c) => c.addEventListener('click', () => {
+  $$('.chip').forEach((x) => x.classList.remove('on'));
+  c.classList.add('on');
+  preset = { mode: c.dataset.mode, min: +c.dataset.min };
+  $('#customMin').value = '';
+  if (!S || S.timer.mode === 'idle') renderTimer(S && S.timer);
+}));
+$('#customMin').addEventListener('input', (e) => {
+  const v = +e.target.value;
+  $$('.chip').forEach((x) => x.classList.remove('on'));
+  e.target.closest('.chip').classList.add('on');
+  preset = { mode: 'focus', min: v > 0 ? Math.min(180, v) : 25 };
+  if (!S || S.timer.mode === 'idle') renderTimer(S && S.timer);
+});
+$('#startBtn').addEventListener('click', () => aivot.invoke('timer:start', preset.mode, preset.min));
+$('#pauseBtn').addEventListener('click', () => aivot.invoke(S.timer.paused ? 'timer:resume' : 'timer:pause'));
+$('#stopBtn').addEventListener('click', () => aivot.invoke('timer:stop'));
+
+function renderTimer(t) {
+  const idle = !t || t.mode === 'idle';
+  const ring = $('#ring');
+  $('.ring').classList.toggle('brk', !idle ? t.mode === 'break' : preset.mode === 'break');
+  if (idle) {
+    $('#tTime').textContent = fmt(preset.min * 60000);
+    $('#tLabel').textContent = '¿Arrancamos?';
+    ring.style.strokeDashoffset = 0;
+    $('#startBtn').textContent = preset.mode === 'break' ? '▶ Empezar pausa' : '▶ Empezar foco';
+  } else {
+    const left = t.paused ? t.remaining : t.endsAt - Date.now();
+    $('#tTime').textContent = fmt(left);
+    $('#tLabel').textContent = t.paused ? 'En pausa' : t.mode === 'focus' ? 'Enfocado' : 'Descanso';
+    ring.style.strokeDashoffset = (CIRC * (1 - Math.max(0, left) / t.duration)).toFixed(1);
+    $('#pauseBtn').textContent = t.paused ? '▶ Seguir' : '⏸ Pausar';
+  }
+  $('#startBtn').hidden = !idle;
+  $('#pauseBtn').hidden = idle;
+  $('#stopBtn').hidden = idle;
+}
+
+const STATUS = {
+  normal: 'Todo listo', focus: 'Concentrado contigo', happy: '¡Bien!', sleep: 'Zzz… durmiendo una siesta',
+  alert: '¡Ey! Tengo un aviso', celebrate: '¡Lo lograste! 🎉', listen: 'Te escucho…', music: 'Escuchando contigo 🎧',
+};
+aivot.on('tick', ({ timer, expr }) => {
+  mini.setExpr(expr);
+  $('#status').textContent = STATUS[expr] || 'Todo listo';
+  if (S) S.timer = timer;
+  renderTimer(timer);
+});
+
+/* ---------- Render del estado ---------- */
+aivot.on('state', (s) => render(s));
+
+function render(s) {
+  S = s;
+  renderTimer(s.timer);
+  const pending = s.tasks.filter((t) => !t.done);
+  $('#cTasks').textContent = pending.length || '';
+  $('#cRem').textContent = s.reminders.length || '';
+
+  // Hoy
+  $('#sFocus').textContent = `${s.focus.today} min`;
+  $('#sFocusBar').style.width = Math.min(100, (s.focus.today / s.focus.goal) * 100) + '%';
+  $('#sStreak').textContent = s.focus.streak ? `🔥 Racha de ${s.focus.streak} día${s.focus.streak > 1 ? 's' : ''}` : `Meta: ${s.focus.goal} min`;
+  $('#sTasks').textContent = pending.length ? `${pending.length} pendiente${pending.length > 1 ? 's' : ''}` : 'Nada pendiente';
+  $('#sTask1').textContent = pending[0] ? pending[0].text : 'Todo al día ✨';
+  const r0 = s.reminders[0];
+  $('#sRem').textContent = r0 ? r0.when.replace(/^(hoy|mañana|el \S+) a las /, (m, d) => d + ' ') : 'Ninguno';
+  $('#sRem1').textContent = r0 ? r0.text : 'Pídeme uno abajo';
+  const met = s.habits.filter((h) => h.today >= h.goal).length;
+  $('#sHab').textContent = s.habits.length ? `${met}/${s.habits.length} cumplidos` : 'Todavía ninguno';
+  const water = s.habits.find((h) => /agua/i.test(h.name));
+  $('#sHab1').textContent = water ? `💧 ${water.today}/${water.goal} vasos` : s.habits[0] ? `${s.habits[0].name}: ${s.habits[0].today}/${s.habits[0].goal}` : 'Crea uno en Hábitos';
+
+  const max = Math.max(s.focus.goal, ...s.focus.week.map((d) => d.min));
+  const DN = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+  $('#week').replaceChildren(...s.focus.week.map((d, i) => {
+    const day = new Date(d.day + 'T12:00');
+    return el('div', { class: i === 6 ? 'today' : '', title: `${d.min} min` },
+      el('i', { style: `height:${Math.max(3, (d.min / max) * 52)}px` }), el('span', {}, DN[day.getDay()]));
+  }));
+
+  // Tareas
+  const list = $('#taskList');
+  list.replaceChildren(...(s.tasks.length ? s.tasks.map((t) => el('li', { class: t.done ? 'done' : '' },
+    el('button', { class: 'check', 'aria-label': t.done ? 'Marcar pendiente' : 'Marcar hecha', onclick: () => aivot.invoke('task:toggle', t.id) }, t.done ? '✓' : ''),
+    el('div', { class: 'txt' }, t.text),
+    el('button', { class: 'icon del', title: 'Borrar tarea', 'aria-label': 'Borrar tarea', onclick: () => aivot.invoke('task:delete', t.id) }, '🗑'),
+  )) : [el('li', { class: 'empty' }, 'Nada pendiente. Escribe arriba o dime «tengo que…».')]));
+  $('#clearDone').hidden = !s.tasks.some((t) => t.done);
+
+  // Avisos
+  $('#remList').replaceChildren(...(s.reminders.length ? s.reminders.map((r) => el('li', {},
+    el('div', { class: 'txt' }, r.text, el('small', {}, r.repeat === 'daily' ? `Todos los días · próximo ${r.when}` : r.when)),
+    r.repeat === 'daily' ? el('span', { class: 'tag' }, 'diario') : null,
+    el('button', { class: 'icon del', title: 'Borrar aviso', 'aria-label': 'Borrar aviso', onclick: () => aivot.invoke('reminder:delete', r.id) }, '🗑'),
+  )) : [el('li', { class: 'empty' }, 'No tienes avisos. Pídeme uno abajo 👇')]));
+
+  // Hábitos
+  $('#habList').replaceChildren(...(s.habits.length ? s.habits.map((h) => el('li', { class: h.today >= h.goal ? 'met' : '' },
+    el('div', { class: 'h1' },
+      el('span', { class: 'name' }, h.name),
+      el('span', { class: 'fire' }, h.streak ? `🔥 ${h.streak} día${h.streak > 1 ? 's' : ''}` : ''),
+      el('button', { class: 'icon del', title: 'Borrar hábito', 'aria-label': 'Borrar hábito', onclick: () => { if (confirm(`¿Borrar el hábito «${h.name}» y su racha?`)) aivot.invoke('habit:delete', h.id); } }, '🗑')),
+    el('div', { class: 'h2' },
+      el('button', { class: 'round', 'aria-label': 'Restar uno', onclick: () => aivot.invoke('habit:inc', h.id, -1) }, '−'),
+      el('div', { class: 'dots' }, Array.from({ length: Math.min(h.goal, 20) }, (_, i) => el('i', { class: i < h.today ? 'f' : '' }))),
+      el('b', {}, `${h.today}/${h.goal}`),
+      el('button', { class: 'round plus', 'aria-label': 'Sumar uno', onclick: () => aivot.invoke('habit:inc', h.id, 1) }, '+')),
+  )) : [el('li', { class: 'empty' }, 'Crea tu primer hábito abajo.')]));
+
+  // Música
+  if (!volumeSet) { volumeSet = true; Player.setVolume(s.settings.musicVolume ?? 0.6); $('#pVol').value = Math.round(Player.volume * 100); }
+  Player.setTracks(s.playlist);
+  renderTracks();
+  $('#setMusicFocus').checked = !!s.settings.musicWithFocus;
+  $('#setMusicFocus2').checked = !!s.settings.musicWithFocus;
+
+  // Ordenar
+  $('#orgDir').textContent = s.settings.organizeDir;
+  $('#ctxTip').hidden = s.platform !== 'win32';
+  $('#orgDir').title = s.settings.organizeDir;
+  const hist = $('#orgHistory');
+  hist.replaceChildren(...(s.undo.length ? [el('span', { class: 'k' }, 'Historial (puedes deshacer)'), el('ul', { class: 'list' }, s.undo.map((u) => el('li', {},
+    el('div', { class: 'txt' }, `${u.moved} archivo${u.moved > 1 ? 's' : ''} ordenado${u.moved > 1 ? 's' : ''}`, el('small', {}, new Date(u.at).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }))),
+    el('button', { class: 'btn small', onclick: () => undo(u.id) }, '↩ Deshacer'),
+  )))] : []));
+
+  // Ajustes
+  $('#setLaunch').checked = s.settings.launchAtLogin;
+  $('#setAutoBreak').checked = s.settings.autoBreak;
+  $('#setAutoHide').checked = s.settings.autoHide;
+  if (document.activeElement !== $('#setGoal')) $('#setGoal').value = s.settings.focusGoal;
+  $('#kMod').textContent = s.platform === 'darwin' ? '⌘' : 'Ctrl';
+  $('#ver').textContent = s.version ? 'v' + s.version : '';
+  $$('.kmod').forEach((k) => { k.textContent = s.platform === 'darwin' ? '⌘' : 'Ctrl'; });
+}
+
+/* ---------- Formularios ---------- */
+$('#taskForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  aivot.invoke('task:add', $('#taskIn').value);
+  $('#taskIn').value = '';
+});
+$('#clearDone').addEventListener('click', () => aivot.invoke('task:clearDone'));
+$('#habForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  aivot.invoke('habit:add', $('#habName').value, $('#habGoal').value);
+  $('#habName').value = '';
+  $('#habGoal').value = 1;
+});
+
+$('#setLaunch').addEventListener('change', (e) => aivot.invoke('settings:set', 'launchAtLogin', e.target.checked));
+$('#setAutoBreak').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoBreak', e.target.checked));
+$('#setAutoHide').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoHide', e.target.checked));
+$('#setGoal').addEventListener('change', (e) => aivot.invoke('settings:set', 'focusGoal', Math.max(10, Math.min(600, +e.target.value || 50))));
+$('#toggleMascot').addEventListener('click', () => aivot.invoke('mascot:toggle'));
+$('#quitBtn').addEventListener('click', () => aivot.invoke('app:quit'));
+
+/* ---------- Ordenar ---------- */
+$('#orgChoose').addEventListener('click', async () => { await aivot.invoke('org:choose'); $('#orgResult').replaceChildren(); $('#orgApply').disabled = true; });
+$('#orgPreview').addEventListener('click', preview);
+$('#orgApply').addEventListener('click', async () => {
+  $('#orgApply').disabled = true;
+  const r = await aivot.invoke('org:apply');
+  $('#orgResult').replaceChildren(el('div', { class: 'card' },
+    el('b', { class: 'ok' }, `✓ ${r.moved} archivo${r.moved === 1 ? '' : 's'} ordenado${r.moved === 1 ? '' : 's'}.`),
+    r.errors.length ? el('p', { class: 'err' }, `${r.errors.length} no se movieron (abiertos o en uso): ${r.errors.map((x) => x.file).join(', ')}`) : null,
+    el('div', { class: 'row' }, el('button', { class: 'btn', onclick: () => aivot.invoke('org:open') }, 'Abrir carpeta')),
+  ));
+});
+
+const CAT_ICON = { Imágenes: '🖼', Documentos: '📄', Videos: '🎬', Audio: '🎵', Comprimidos: '🗜', Instaladores: '💿', Código: '💻', Otros: '📦' };
+async function preview() {
+  const p = await aivot.invoke('org:preview');
+  const box = $('#orgResult');
+  if (!p.ok) { box.replaceChildren(el('p', { class: 'err' }, 'No pude leer la carpeta: ' + p.error)); return; }
+  if (!p.total) {
+    $('#orgApply').disabled = true;
+    box.replaceChildren(el('div', { class: 'card empty' }, '✨ Esta carpeta ya está ordenada. No hay archivos sueltos.'));
+    return;
+  }
+  $('#orgApply').disabled = false;
+  $('#orgApply').textContent = `Ordenar ${p.total} archivo${p.total > 1 ? 's' : ''}`;
+  box.replaceChildren(el('span', { class: 'k' }, `Vista previa · ${p.total} archivos sueltos`), el('div', { class: 'groups' },
+    Object.entries(p.groups).sort((a, b) => b[1].length - a[1].length).map(([cat, files]) => el('details', {},
+      el('summary', {}, el('span', {}, `${CAT_ICON[cat] || '📁'} ${cat}`), el('b', {}, files.length)),
+      el('ul', {}, files.slice(0, 50).map((f) => el('li', {}, f)), files.length > 50 ? el('li', {}, `… y ${files.length - 50} más`) : null)))));
+}
+async function undo(id) {
+  const r = await aivot.invoke('org:undo', id);
+  $('#orgResult').replaceChildren(el('div', { class: 'card' },
+    el('b', { class: 'ok' }, `↩ ${r.restored} archivo${r.restored === 1 ? '' : 's'} devuelto${r.restored === 1 ? '' : 's'} a su lugar.`),
+    r.errors.length ? el('p', { class: 'err' }, `${r.errors.length} se quedaron en la carpeta ordenada: ${r.errors.map((x) => `${x.file} (${x.error})`).join(', ')}`) : null));
+}
+
+/* ---------- Barra de órdenes ---------- */
+let replyTimer;
+function reply(r) {
+  const box = $('#reply');
+  box.textContent = r.message;
+  box.className = 'reply ' + (r.ok ? 'ok' : 'no');
+  box.hidden = false;
+  clearTimeout(replyTimer);
+  replyTimer = setTimeout(() => { box.hidden = true; }, r.message.length > 120 ? 14000 : 7000);
+}
+$('#cmdForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = $('#cmdIn').value.trim();
+  if (!v) return;
+  $('#cmdIn').value = '';
+  const r = await aivot.invoke('command', v);
+  reply(r);
+  if (r.tab) go(r.tab);
+  if (r.action === 'preview') preview();
+});
+$('#cmdIn').addEventListener('focus', () => mini.setExpr('listen'));
+
+// Voz: usamos el dictado del sistema, que funciona sin conexión y sin cuentas.
+$('#micBtn').addEventListener('click', () => {
+  $('#cmdIn').focus();
+  const how = aivot.platform === 'darwin'
+    ? 'Pulsa dos veces la tecla Fn (o 🎙 en el teclado) y habla. Luego Enter.'
+    : aivot.platform === 'win32'
+      ? 'Pulsa Windows + H y habla. Luego Enter.'
+      : 'Usa el dictado de tu sistema y luego Enter.';
+  reply({ ok: true, message: '🎙 Te escucho. ' + how });
+});
+
+aivot.invoke('state').then(render);
+
+/* ---------- Música ---------- */
+let volumeSet = false;
+const mmss = (x) => { x = Math.max(0, Math.floor(x || 0)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
+
+$('#ambients').replaceChildren(...Object.entries(Player.AMBIENTS).map(([k, a]) =>
+  el('button', { 'data-amb': k, onclick: () => { const i = Player.info(); if (i.playing && i.mode === 'ambient' && i.ambient === k) Player.pause(); else Player.playAmbient(k); } },
+    el('span', {}, a.icon), a.name)));
+
+function renderTracks() {
+  if (!S) return;
+  const i = Player.info();
+  $('#trackList').replaceChildren(...(S.playlist.length ? S.playlist.map((t, n) => el('li', { class: i.url === t.url ? 'on' : '', title: t.path, onclick: () => Player.playTrack(t.url) },
+    el('span', { class: 'num' }, i.url === t.url && i.playing ? '♪' : n + 1),
+    el('div', { class: 'txt' }, t.name),
+    el('button', { class: 'icon del', title: 'Quitar de la lista', 'aria-label': 'Quitar de la lista', onclick: (e) => { e.stopPropagation(); aivot.invoke('music:remove', t.path); } }, '✕'),
+  )) : [el('li', { class: 'empty' }, 'Agrega canciones o una carpeta, o arrástralas aquí. Se reproducen desde tu computadora.')]));
+}
+
+function renderPlayer(i) {
+  const icon = i.mode === 'ambient' ? Player.AMBIENTS[i.ambient].icon : '🎧';
+  $('#pTitle').textContent = i.title || 'Nada sonando';
+  $('#pSub').textContent = i.sub || 'Elige un sonido o agrega tu música';
+  $('#pArt').textContent = icon;
+  $('.player').classList.toggle('playing', i.playing);
+  $('#miniPlayer').classList.toggle('playing', i.playing);
+  $('#mpTitle').textContent = i.title || 'Pon música para concentrarte';
+  $('#mpSub').textContent = i.title ? (i.playing ? 'Sonando' : 'En pausa') + (i.mode === 'ambient' ? ' · sonido de AIVOT' : '') : 'Lluvia, ruido o tus canciones';
+  $('.mp-art').textContent = icon;
+  const fileMode = i.mode === 'file' && i.hasTracks;
+  $('#pPrev').disabled = $('#pNext').disabled = $('#mpNext').disabled = !i.hasTracks;
+  $('#pSeek').disabled = !fileMode;
+  $('#pShuffle').classList.toggle('on', i.shuffle);
+  $$('#ambients button').forEach((b) => b.classList.toggle('on', i.mode === 'ambient' && i.ambient === b.dataset.amb && i.playing));
+  renderTime(i);
+}
+let seeking = false;
+function renderTime(i) {
+  $('#pCur').textContent = i.mode === 'ambient' ? '∞' : mmss(i.time);
+  $('#pDur').textContent = i.mode === 'ambient' ? '' : mmss(i.duration);
+  if (!seeking) $('#pSeek').value = i.duration ? Math.round((i.time / i.duration) * 1000) : 0;
+}
+Player.onChange((i, kind) => {
+  if (kind === 'time') return renderTime(i);
+  renderPlayer(i);
+  renderTracks();
+});
+renderPlayer(Player.info());
+
+$('#pPlay').addEventListener('click', () => Player.toggle());
+$('#mpPlay').addEventListener('click', () => Player.toggle());
+$('#pNext').addEventListener('click', () => Player.next());
+$('#mpNext').addEventListener('click', () => Player.next());
+$('#pPrev').addEventListener('click', () => Player.prev());
+$('#pShuffle').addEventListener('click', () => Player.setShuffle(!Player.info().shuffle));
+$('#pSeek').addEventListener('input', () => { seeking = true; });
+$('#pSeek').addEventListener('change', (e) => { seeking = false; Player.seek(e.target.value / 1000); });
+let volTimer;
+$('#pVol').addEventListener('input', (e) => {
+  Player.setVolume(e.target.value / 100);
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => aivot.invoke('settings:set', 'musicVolume', Player.volume), 400);
+});
+$('#addFiles').addEventListener('click', async () => { const n = await aivot.invoke('music:pick', 'files'); if (n) reply({ ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` }); });
+$('#addFolder').addEventListener('click', async () => {
+  const n = await aivot.invoke('music:pick', 'folder');
+  if (n === 0) reply({ ok: false, message: 'No encontré audios nuevos en esa carpeta (mp3, m4a, wav, ogg, flac…).' });
+  else if (n) reply({ ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` });
+});
+for (const id of ['#setMusicFocus', '#setMusicFocus2']) $(id).addEventListener('change', (e) => aivot.invoke('settings:set', 'musicWithFocus', e.target.checked));
+
+aivot.on('player', ({ cmd, arg }) => {
+  if (cmd === 'play') Player.play(arg);
+  else if (cmd === 'pause') Player.pause();
+  else if (cmd === 'toggle') Player.toggle();
+  else if (cmd === 'next') Player.next();
+  else if (cmd === 'prev') Player.prev();
+});
+
+/* ---------- Ordenar: atajos ---------- */
+$$('#orgQuick [data-dir]').forEach((b) => b.addEventListener('click', async () => {
+  if (await aivot.invoke('org:setDir', b.dataset.dir)) preview();
+}));
+
+/* ---------- Soltar carpetas y canciones sobre el panel ---------- */
+let dragDepth = 0;
+const activeTab = () => ($('.tabs button.on') || {}).dataset?.tab;
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  if (++dragDepth !== 1) return;
+  const music = activeTab() === 'musica';
+  $('#dropTitle').textContent = music ? 'Suelta tus canciones o carpetas' : 'Suelta la carpeta';
+  $('#dropSub').textContent = music ? 'Las agrego a tu música' : 'AIVOT te mostrará qué puede ordenar';
+  $('#drop').hidden = false;
+});
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $('#drop').hidden = true;
+  const paths = [...e.dataTransfer.files].map((f) => { try { return aivot.pathForFile(f); } catch { return ''; } }).filter(Boolean);
+  if (!paths.length) return;
+  if (activeTab() === 'musica') {
+    const n = await aivot.invoke('music:add', paths);
+    reply(n ? { ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` } : { ok: false, message: 'Ahí no encontré audios (mp3, m4a, wav, ogg, flac…).' });
+    return;
+  }
+  if (await aivot.invoke('org:setDir', paths[0])) {
+    go('ordenar');
+    preview();
+  } else {
+    reply({ ok: false, message: 'Eso no es una carpeta. Arrastra una carpeta para ordenarla, o ve a Música para soltar canciones.' });
+  }
+});
+
+/* ---------- Bienvenida y AIVA Academia ---------- */
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a.web');
+  if (!a) return;
+  e.preventDefault();
+  aivot.invoke('open:web', 'home');
+});
+AIVOT.mount($('#aboutBot'), { expr: 'happy' });
+const tourBot = AIVOT.mount($('#tourBot'), { expr: 'happy' });
+const TOUR_EXPR = ['happy', 'listen', 'focus', 'celebrate'];
+let step = 0;
+function showStep(n) {
+  step = n;
+  $$('.tour-step').forEach((el) => el.classList.toggle('on', +el.dataset.step === n));
+  $$('#tourDots i').forEach((d, i) => d.classList.toggle('on', i === n));
+  $('#tourNext').textContent = n === 3 ? '¡Empezar!' : 'Siguiente';
+  $('#tourSkip').hidden = n === 3;
+  tourBot.setExpr(TOUR_EXPR[n]);
+}
+function openTour() { $('#tour').hidden = false; showStep(0); }
+function closeTour() {
+  $('#tour').hidden = true;
+  aivot.invoke('onboard:done', { launchAtLogin: $('#tourLaunch').checked });
+  $('#cmdIn').focus();
+}
+$('#tourNext').addEventListener('click', () => (step < 3 ? showStep(step + 1) : closeTour()));
+$('#tourSkip').addEventListener('click', () => showStep(3));
+$('#replayTour').addEventListener('click', () => { $('#tourLaunch').checked = !!(S && S.settings.launchAtLogin); openTour(); });
+let tourChecked = false;
+aivot.on('state', (s) => {
+  if (!tourChecked) { tourChecked = true; if (!s.settings.onboarded) openTour(); }
+});
+aivot.invoke('state').then((s) => { if (!tourChecked) { tourChecked = true; if (!s.settings.onboarded) openTour(); } });

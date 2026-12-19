@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>AIVOT</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="me"><div id="miniBot" class="mini"></div>
+      <div><b>AIVOT</b><small id="status">Todo listo</small></div>
+    </div>
+    <button class="icon" id="hideBtn" title="Ocultar panel (Ctrl+Shift+A)" aria-label="Ocultar panel">✕</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="hoy" class="on">Hoy</button>
+    <button data-tab="tareas">Tareas <span class="count" id="cTasks"></span></button>
+    <button data-tab="avisos">Avisos <span class="count" id="cRem"></span></button>
+    <button data-tab="habitos">Hábitos</button>
+    <button data-tab="musica">Música</button>
+    <button data-tab="ordenar">Ordenar</button>
+    <button data-tab="ajustes" aria-label="Ajustes" title="Ajustes">⚙</button>
+  </nav>
+
+  <main>
+    <!-- HOY -->
+    <section id="tab-hoy" class="tab on">
+      <div class="card timer">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="prog" id="ring"/></svg>
+          <div class="ringIn"><div id="tLabel" class="tlabel">¿Arrancamos?</div><div id="tTime" class="ttime">25:00</div></div>
+        </div>
+        <div class="presets">
+          <button class="chip on" data-mode="focus" data-min="25">Foco 25</button>
+          <button class="chip" data-mode="focus" data-min="50">Foco 50</button>
+          <button class="chip" data-mode="break" data-min="5">Pausa 5</button>
+          <button class="chip" data-mode="break" data-min="15">Pausa 15</button>
+          <label class="chip custom">Otro <input id="customMin" type="number" min="1" max="180" placeholder="40"> min</label>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="startBtn">▶ Empezar foco</button>
+          <button class="btn" id="pauseBtn" hidden>⏸ Pausar</button>
+          <button class="btn ghost" id="stopBtn" hidden>■ Detener</button>
+        </div>
+      </div>
+
+      <div class="card miniplayer" id="miniPlayer">
+        <button class="mp-art" data-go="musica" title="Abrir Música" aria-label="Abrir Música">🎧</button>
+        <div class="mp-meta" data-go="musica"><b id="mpTitle">Pon música para concentrarte</b><small id="mpSub">Lluvia, ruido o tus canciones</small></div>
+        <button class="pbtn" id="mpPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 4v16l13-8z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+        <button class="pbtn sm" id="mpNext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      </div>
+
+      <div class="grid">
+        <div class="card stat" data-go="hoy"><span class="k">Foco hoy</span><b id="sFocus">0 min</b><div class="bar"><i id="sFocusBar"></i></div><small id="sStreak"></small></div>
+        <div class="card stat" data-go="tareas"><span class="k">Tareas</span><b id="sTasks">Nada pendiente</b><small id="sTask1"></small></div>
+        <div class="card stat" data-go="avisos"><span class="k">Próximo aviso</span><b id="sRem">Ninguno</b><small id="sRem1"></small></div>
+        <div class="card stat" data-go="habitos"><span class="k">Hábitos</span><b id="sHab">—</b><small id="sHab1"></small></div>
+      </div>
+      <div class="card week"><span class="k">Minutos de foco · últimos 7 días</span><div id="week" class="weekbars"></div></div>
+      <p class="gift">🎁 Un regalo de <a href="#" class="web">AIVA Academia · aivaacademia.com</a></p>
+    </section>
+
+    <!-- TAREAS -->
+    <section id="tab-tareas" class="tab">
+      <form class="add" id="taskForm"><input id="taskIn" placeholder="Nueva tarea…" maxlength="200"><button class="btn primary">Agregar</button></form>
+      <ul class="list" id="taskList"></ul>
+      <button class="link" id="clearDone" hidden>Limpiar tareas hechas</button>
+    </section>
+
+    <!-- AVISOS -->
+    <section id="tab-avisos" class="tab">
+      <p class="hint">Escríbeme abajo, por ejemplo: <em>«recuérdame pagar la luz mañana a las 9»</em>, <em>«… en 20 minutos»</em> o <em>«… todos los días a las 10»</em>.</p>
+      <ul class="list" id="remList"></ul>
+    </section>
+
+    <!-- HÁBITOS -->
+    <section id="tab-habitos" class="tab">
+      <ul class="habits" id="habList"></ul>
+      <form class="add" id="habForm"><input id="habName" placeholder="Nuevo hábito (ej.: Leer)" maxlength="60"><input id="habGoal" type="number" min="1" max="100" value="1" title="Veces al día" class="num"><button class="btn primary">Crear</button></form>
+    </section>
+
+    <!-- MÚSICA -->
+    <section id="tab-musica" class="tab">
+      <div class="card player">
+        <div class="np"><div class="art" id="pArt">🎧</div><div class="meta"><b id="pTitle">Nada sonando</b><small id="pSub">Elige un sonido o agrega tu música</small></div></div>
+        <input type="range" id="pSeek" class="seek" min="0" max="1000" value="0" aria-label="Posición">
+        <div class="times"><span id="pCur">0:00</span><span id="pDur">0:00</span></div>
+        <div class="controls">
+          <button class="pbtn sm ghostb" id="pShuffle" title="Aleatorio" aria-label="Aleatorio"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.6l-7 9H4v-2h2.4l7-9H17zM4 7h3.4l2.2 2.8-1.3 1.6L6.4 9H4zm13 6l4 4-4 4v-3h-3.4l-2.2-2.8 1.3-1.6 1.9 2.4H17z"/></svg></button>
+          <button class="pbtn sm" id="pPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+          <button class="pbtn big" id="pPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 4v16l13-8z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+          <button class="pbtn sm" id="pNext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <span class="vol" title="Volumen">🔈<input type="range" id="pVol" min="0" max="100" aria-label="Volumen"></span>
+        </div>
+      </div>
+      <span class="k">Sonidos para concentrarte · sin internet</span>
+      <div class="ambients" id="ambients"></div>
+      <div class="khead"><span class="k">Tu música</span><span><button class="btn small" id="addFiles">+ Canciones</button> <button class="btn small" id="addFolder">+ Carpeta</button></span></div>
+      <ul class="list tracks" id="trackList"></ul>
+      <label class="opt"><input type="checkbox" id="setMusicFocus"> Poner música al empezar un foco y pausarla en el descanso</label>
+    </section>
+
+    <!-- ORDENAR -->
+    <section id="tab-ordenar" class="tab">
+      <div class="card">
+        <span class="k">Carpeta a ordenar</span>
+        <div class="quick" id="orgQuick">
+          <button class="chip" data-dir="desktop">🖥 Escritorio</button>
+          <button class="chip" data-dir="downloads">⬇ Descargas</button>
+          <button class="chip" data-dir="documents">📄 Documentos</button>
+          <button class="chip" id="orgChoose">📁 Otra carpeta…</button>
+        </div>
+        <div class="dir"><code id="orgDir"></code></div>
+        <p class="hint tip">Consejo: <b>arrastra cualquier carpeta aquí</b> para ordenarla<span id="ctxTip">, o haz clic derecho dentro de una carpeta → «Ordenar con AIVOT»</span>.</p>
+        <p class="hint safe">🛟 AIVOT <b>nunca borra nada</b>: mueve los archivos sueltos a «Ordenado por AIVOT», por tipo. Los accesos directos y las carpetas se quedan donde están. Y puedes deshacer.</p>
+        <div class="row"><button class="btn" id="orgPreview">Ver qué ordenaría</button><button class="btn primary" id="orgApply" disabled>Ordenar</button></div>
+      </div>
+      <div id="orgResult"></div>
+      <div id="orgHistory"></div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section id="tab-ajustes" class="tab">
+      <div class="card settings">
+        <label><input type="checkbox" id="setLaunch"> Abrir AIVOT al iniciar la computadora</label>
+        <label><input type="checkbox" id="setAutoBreak"> Pausa de 5 min automática al terminar un foco</label>
+        <label><input type="checkbox" id="setAutoHide"> Ocultar este panel al hacer clic fuera</label>
+        <label><input type="checkbox" id="setMusicFocus2"> Música automática con el foco</label>
+        <label>Meta diaria de foco <input type="number" id="setGoal" min="10" max="600" step="5" class="num"> min</label>
+      </div>
+      <div class="card">
+        <span class="k">Atajos</span>
+        <p class="hint"><kbd id="kMod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> abre el panel y te deja escribirle a AIVOT.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> pausa o sigue la música.<br>Arrastra a AIVOT para moverlo. Clic derecho sobre él para más opciones.</p>
+        <div class="row"><button class="btn" id="toggleMascot">Ocultar/mostrar a AIVOT</button><button class="btn ghost" id="quitBtn">Salir</button></div>
+      </div>
+      <div class="card about">
+        <div id="aboutBot" class="aboutbot"></div>
+        <div><b>AIVOT Desk</b> <small id="ver"></small><br><span class="hint">Gratis, sin anuncios y sin internet. Hecho con cariño por <b>AIVA Academia</b>, la escuela de tecnología para todas las edades.</span><br><a href="#" class="web">aivaacademia.com →</a></div>
+      </div>
+      <button class="link" id="replayTour">Ver de nuevo la bienvenida</button>
+    </section>
+  </main>
+
+  <div id="tour" class="tour" hidden>
+    <div class="tour-bot" id="tourBot"></div>
+    <div class="tour-step" data-step="0">
+      <h2>¡Hola! Soy AIVOT 👋</h2>
+      <p>Vivo arriba de tu pantalla. <b>Haz clic en mí</b> para abrir este panel y <b>arrástrame</b> a donde quieras.</p>
+      <p class="hint">Si me pierdes, búscame en la bandeja del sistema o pulsa <kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>.</p>
+    </div>
+    <div class="tour-step" data-step="1">
+      <h2>Háblame como a una persona</h2>
+      <p>Escríbeme abajo y yo me encargo:</p>
+      <ul class="ex">
+        <li>«recuérdame pagar la luz mañana a las 9»</li>
+        <li>«tengo que llamar al contador»</li>
+        <li>«tomé un vaso de agua»</li>
+        <li>«foco de 40 minutos con lluvia»</li>
+      </ul>
+      <p class="hint">Escribe «ayuda» cuando quieras ver más.</p>
+    </div>
+    <div class="tour-step" data-step="2">
+      <h2>Ordeno tus carpetas</h2>
+      <p>Escritorio, Descargas o la carpeta que quieras: muevo los archivos sueltos a carpetas por tipo.</p>
+      <p class="hint safe">🛟 <b>Nunca borro nada</b> y siempre puedes deshacer.</p>
+    </div>
+    <div class="tour-step" data-step="3">
+      <h2>¡Listo para empezar! 🚀</h2>
+      <label class="opt big"><input type="checkbox" id="tourLaunch" checked> Abrir AIVOT al encender la computadora</label>
+      <div class="giftcard">🎁 AIVOT Desk es un <b>regalo de AIVA Academia</b>. Si te gusta aprender tecnología, visítanos en <a href="#" class="web">aivaacademia.com</a>.</div>
+    </div>
+    <div class="tour-nav">
+      <div class="dots" id="tourDots"><i></i><i></i><i></i><i></i></div>
+      <button class="link" id="tourSkip">Saltar</button>
+      <button class="btn primary" id="tourNext">Siguiente</button>
+    </div>
+  </div>
+
+  <div id="drop" class="drop" hidden><div><b id="dropTitle">Suelta la carpeta</b><small id="dropSub">AIVOT te mostrará qué puede ordenar</small></div></div>
+
+  <footer class="cmd">
+    <div id="reply" class="reply" hidden></div>
+    <form id="cmdForm" class="cmdbar">
+      <input id="cmdIn" autocomplete="off" maxlength="500" placeholder="Dile algo a AIVOT: «recuérdame llamar a Flor a las 18»">
+      <button type="button" class="icon" id="micBtn" title="Dictar con la voz" aria-label="Dictar con la voz">🎙</button>
+      <button class="icon send" aria-label="Enviar">➤</button>
+    </form>
+  </footer>
+</div>
+<script src="aivot.js"></script>
+<script src="player.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

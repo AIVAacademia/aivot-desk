@@ -1,0 +1,87 @@
+# AIVOT Desk
+
+AIVOT es la mascota de AIVA Academia, y esta app lo pone a vivir en tu escritorio. Cuelga de la parte de arriba de la pantalla, te sigue con la mirada y te ayuda a concentrarte, a recordar cosas, a mantener tus hábitos y a ordenar tu escritorio.
+
+Funciona en Windows, macOS y Linux. Trabaja sin internet, sin cuentas y sin IA de pago: todo se queda en tu computadora.
+
+## Qué hace
+
+| Función | Cómo se usa |
+|---|---|
+| **Foco (Pomodoro)** | Usa los botones Foco 25 / 50, Pausa 5 / 15 o escribe tus propios minutos. También puedes escribirle «foco de 40 minutos». El tiempo se ve debajo de AIVOT. |
+| **Recordatorios** | Escríbelos en español natural: «recuérdame llamar a Flor a las 18», «… mañana a las 9», «… en 20 minutos», «… el lunes a las 10», «… todos los días a las 10». Te llegan como notificaciones del sistema. |
+| **Tareas** | «tengo que llamar al contador», o la pestaña Tareas. |
+| **Hábitos con racha** | «8 vasos de agua», «tomé un vaso de agua», «nuevo hábito leer 20 páginas». Cada hábito lleva su racha de días 🔥. |
+| **Reproductor** | Pestaña Música, más un mini reproductor en Hoy. Tiene sonidos para concentrarse que no necesitan internet (lluvia, ruido marrón, ruido blanco) y tu propia música: agrega canciones o una carpeta, o arrástralas al panel. También entiende «pon lluvia», «pon música», «siguiente canción», «pausa la música» y «foco de 50 con lluvia». Si quieres, suena sola al empezar un foco y se pausa en el descanso. Atajo: Ctrl/⌘ + Shift + M. |
+| **Ordenar carpetas** | Funciona en **cualquier carpeta**, no solo el escritorio. Tiene botones para Escritorio, Descargas y Documentos, y «Otra carpeta…». También puedes **arrastrar una carpeta al panel**, decirle «ordena mis descargas» o, en Windows, hacer **clic derecho dentro de una carpeta → «Ordenar con AIVOT»**. Antes de mover algo te muestra qué movería. **Nunca borra nada**, deja los accesos directos y las subcarpetas donde están y puedes deshacer. |
+| **Voz** | El botón 🎙 usa el dictado del sistema: Windows + H en Windows, o Fn dos veces en Mac. |
+| **Estado de ánimo** | AIVOT se concentra contigo, celebra cuando terminas, se duerme si no usas la compu y se alarma cuando tiene un aviso para ti. |
+
+Escribe «ayuda» en la barra para ver todos los ejemplos.
+
+## Qué mejora frente al video original
+
+- **Ordenar es seguro:** primero ves la vista previa, puedes deshacer, nunca borra y no toca accesos directos ni carpetas.
+- **Entiende más formas de hablar:** tuteo y voseo, «en 20 minutos», «todos los días», días de la semana y «de la tarde / noche».
+- **Si falta la hora, te la pregunta** en vez de inventarla.
+- **Estadísticas:** minutos de foco al día, meta diaria, gráfico de 7 días y rachas.
+- **Varios hábitos**, no solo el agua, cada uno con su meta y su racha.
+- **Funciona sin internet**, y tus datos no salen de tu computadora.
+- **Atajo global** Ctrl/⌘ + Shift + A, icono en la bandeja y opción para abrir la app al iniciar la computadora.
+- Puedes **arrastrar a AIVOT** a cualquier parte, y las zonas transparentes de su ventana no bloquean tus clics.
+
+## Probarlo
+
+Necesitas [Node.js](https://nodejs.org) 18 o más nuevo.
+
+```bash
+npm install
+npm start
+```
+
+## Crear el instalador
+
+```bash
+npm run dist:win     # en Windows → dist/AIVOT Desk Setup 1.2.0.exe
+npm run dist:mac     # en macOS   → dist/AIVOT Desk-1.2.0.dmg
+npm run dist:linux   # en Linux   → dist/AIVOT Desk-1.2.0.AppImage
+```
+
+Cada instalador se arma en su propio sistema. En macOS, para repartirlo sin avisos de seguridad, hace falta firmarlo con una cuenta de Apple Developer.
+
+### Menú «Ordenar con AIVOT» (Windows)
+
+El instalador de Windows lo agrega solo (`build/installer.nsh`) y lo quita al desinstalar. En Windows 11 aparece en «Mostrar más opciones». Por dentro abre `AIVOT Desk.exe --organize "<carpeta>"`, así que también lo puedes usar desde un acceso directo o un script.
+
+## Publicar una versión nueva (con actualizaciones automáticas)
+
+1. Sube el número en `package.json`, por ejemplo `"version": "1.3.0"`.
+2. Crea y sube la etiqueta: `git tag v1.3.0 && git push --tags`.
+3. GitHub Actions arma los instaladores de Windows, Mac y Linux y los publica en **Releases**.
+4. Las apps ya instaladas encuentran la versión nueva, la descargan en segundo plano y la instalan al cerrarse.
+
+En Mac, la actualización automática solo funciona si la app está firmada. En Windows y Linux funciona sin firma.
+
+## Pruebas
+
+```bash
+npm test
+```
+
+Las pruebas cubren el intérprete de órdenes (fechas, horas, hábitos y tareas) y el orden de archivos con su deshacer.
+
+## Estructura
+
+```
+main.js              proceso principal: ventanas, reloj, avisos y bandeja
+preload.js           puente seguro entre las ventanas y el proceso principal
+src/parser.js        entiende las órdenes en español
+src/organizer.js     ordena archivos por tipo y deshace
+src/store.js         guarda los datos en aivot.json, en la carpeta de datos del usuario
+renderer/aivot.js    AIVOT dibujado en SVG, con sus 8 expresiones
+renderer/player.js   reproductor: tus canciones y sonidos generados al vuelo
+build/installer.nsh  menú de clic derecho «Ordenar con AIVOT» en Windows
+renderer/mascot.*    la ventana flotante de AIVOT
+renderer/panel.*     el panel con sus pestañas
+tools/make-icons.js  genera los iconos desde el SVG (necesita Playwright)
+```

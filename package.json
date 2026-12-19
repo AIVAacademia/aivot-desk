@@ -1,0 +1,72 @@
+{
+  "name": "aivot-desk",
+  "productName": "AIVOT Desk",
+  "version": "1.2.0",
+  "description": "AIVOT, tu compañero de escritorio de AIVA Academia: foco, tareas, recordatorios, hábitos y orden de archivos.",
+  "main": "main.js",
+  "author": "AIVA Academia",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.aivaacademia.aivotdesk",
+    "productName": "AIVOT Desk",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "assets/**"
+    ],
+    "icon": "assets/icon.png",
+    "win": {
+      "target": "nsis",
+      "artifactName": "AIVOT-Desk-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "artifactName": "AIVOT-Desk-${version}-${arch}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility",
+      "artifactName": "AIVOT-Desk-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "include": "build/installer.nsh"
+    },
+    "directories": {
+      "buildResources": "build"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AIVAacademia/aivot-desk.git"
+  },
+  "homepage": "https://aivaacademia.com"
+}
