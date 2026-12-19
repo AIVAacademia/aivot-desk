@@ -12,7 +12,7 @@ const INVOKE = new Set([
   'settings:set',
   'panel:toggle', 'panel:hide',
   'mascot:drag', 'mascot:dragEnd', 'mascot:ignore', 'mascot:menu', 'mascot:toggle',
-  'onboard:done', 'open:web',
+  'onboard:done', 'open:web', 'icons:apply', 'icons:remove',
   'app:quit',
 ]);
 const EVENTS = new Set(['tick', 'cursor', 'state', 'goto', 'player']);

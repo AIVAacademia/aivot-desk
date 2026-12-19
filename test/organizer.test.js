@@ -27,6 +27,11 @@ test('ordena, no toca accesos directos y deshace todo', () => {
   const rec2 = org.apply(dir);
   assert.ok(fs.existsSync(path.join(dir, org.TARGET, 'Documentos', 'informe (2).pdf')));
 
+  // Las carpetas creadas pueden tener icono: no deben impedir que deshacer las limpie
+  fs.writeFileSync(path.join(dir, org.TARGET, 'Audio', 'desktop.ini'), '[.ShellClassInfo]');
+  fs.writeFileSync(path.join(dir, org.TARGET, 'Audio', '.aivot-icon.ico'), 'ico');
+  fs.writeFileSync(path.join(dir, org.TARGET, 'Videos', 'Icon\r'), '');
+
   org.undo(rec2);
   const u = org.undo(rec);
   // informe.pdf v2 volvió a su sitio, así que el original se queda a salvo en la carpeta ordenada
@@ -34,5 +39,7 @@ test('ordena, no toca accesos directos y deshace todo', () => {
   assert.equal(u.errors.length, 1);
   assert.ok(fs.existsSync(path.join(dir, org.TARGET, 'Documentos', 'informe.pdf')));
   for (const f of files) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  assert.ok(!fs.existsSync(path.join(dir, org.TARGET, 'Audio')), 'carpeta Audio con icono limpiada');
+  assert.ok(!fs.existsSync(path.join(dir, org.TARGET, 'Videos')), 'carpeta Videos con icono limpiada');
   fs.rmSync(dir, { recursive: true });
 });

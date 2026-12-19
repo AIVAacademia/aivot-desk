@@ -157,6 +157,11 @@ function render(s) {
   Player.setTracks(s.playlist);
   renderTracks();
   $('#setMusicFocus').checked = !!s.settings.musicWithFocus;
+  $('#setFolderIcons').checked = s.settings.folderIcons !== false;
+  if (!$('#ficons').childElementCount && s.icons) {
+    $('#ficons').replaceChildren(...s.icons.map((i) => el('button', { title: `Icono «${i.name}»`, onclick: () => applyIcon(i) },
+      el('img', { src: `../assets/folders/${i.id}.png`, alt: '' }), i.name)));
+  }
   $('#setMusicFocus2').checked = !!s.settings.musicWithFocus;
 
   // Ordenar
@@ -420,3 +425,18 @@ aivot.on('state', (s) => {
   if (!tourChecked) { tourChecked = true; if (!s.settings.onboarded) openTour(); }
 });
 aivot.invoke('state').then((s) => { if (!tourChecked) { tourChecked = true; if (!s.settings.onboarded) openTour(); } });
+
+/* ---------- Iconos para carpetas ---------- */
+$('#setFolderIcons').addEventListener('change', (e) => aivot.invoke('settings:set', 'folderIcons', e.target.checked));
+async function applyIcon(i) {
+  const r = await aivot.invoke('icons:apply', i.id);
+  if (r.canceled) return;
+  reply(r.ok
+    ? { ok: true, message: `Listo: «${r.dir}» ya tiene el icono ${i.name}. Si no lo ves aún, actualiza la ventana de la carpeta (F5).` }
+    : { ok: false, message: 'No pude cambiar el icono: ' + r.error });
+}
+$('#iconRemove').addEventListener('click', async () => {
+  const r = await aivot.invoke('icons:remove');
+  if (r.canceled) return;
+  reply(r.ok ? { ok: true, message: `Quité el icono de «${r.dir}».` } : { ok: false, message: 'No pude quitar el icono: ' + r.error });
+});

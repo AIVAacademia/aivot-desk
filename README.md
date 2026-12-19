@@ -14,6 +14,7 @@ Funciona en Windows, macOS y Linux. Trabaja sin internet, sin cuentas y sin IA d
 | **Hábitos con racha** | «8 vasos de agua», «tomé un vaso de agua», «nuevo hábito leer 20 páginas». Cada hábito lleva su racha de días 🔥. |
 | **Reproductor** | Pestaña Música, más un mini reproductor en Hoy. Tiene sonidos para concentrarse que no necesitan internet (lluvia, ruido marrón, ruido blanco) y tu propia música: agrega canciones o una carpeta, o arrástralas al panel. También entiende «pon lluvia», «pon música», «siguiente canción», «pausa la música» y «foco de 50 con lluvia». Si quieres, suena sola al empezar un foco y se pausa en el descanso. Atajo: Ctrl/⌘ + Shift + M. |
 | **Ordenar carpetas** | Funciona en **cualquier carpeta**, no solo el escritorio. Tiene botones para Escritorio, Descargas y Documentos, y «Otra carpeta…». También puedes **arrastrar una carpeta al panel**, decirle «ordena mis descargas» o, en Windows, hacer **clic derecho dentro de una carpeta → «Ordenar con AIVOT»**. Antes de mover algo te muestra qué movería. **Nunca borra nada**, deja los accesos directos y las subcarpetas donde están y puedes deshacer. |
+| **Iconos para carpetas** | 16 iconos con el estilo de AIVOT. Las carpetas que crea el organizador (Imágenes, Documentos, Videos…) los reciben solas, y esto se puede apagar. Además, en Ordenar → «Iconos para carpetas» puedes ponerle a **cualquier carpeta** un icono de Trabajo, Estudios, Proyectos, Juegos, Favoritos, Finanzas o Personal, y quitarlo cuando quieras. Funciona en Windows, en macOS y en los Linux con GNOME, Cinnamon o MATE. |
 | **Voz** | El botón 🎙 usa el dictado del sistema: Windows + H en Windows, o Fn dos veces en Mac. |
 | **Estado de ánimo** | AIVOT se concentra contigo, celebra cuando terminas, se duerme si no usas la compu y se alarma cuando tiene un aviso para ti. |
 
@@ -42,9 +43,9 @@ npm start
 ## Crear el instalador
 
 ```bash
-npm run dist:win     # en Windows → dist/AIVOT Desk Setup 1.2.0.exe
-npm run dist:mac     # en macOS   → dist/AIVOT Desk-1.2.0.dmg
-npm run dist:linux   # en Linux   → dist/AIVOT Desk-1.2.0.AppImage
+npm run dist:win     # en Windows → dist/AIVOT Desk Setup 1.3.0.exe
+npm run dist:mac     # en macOS   → dist/AIVOT-Desk-1.3.0-arm64.dmg y -x64.dmg (Apple Silicon e Intel)
+npm run dist:linux   # en Linux   → dist/AIVOT Desk-1.3.0.AppImage
 ```
 
 Cada instalador se arma en su propio sistema. En macOS, para repartirlo sin avisos de seguridad, hace falta firmarlo con una cuenta de Apple Developer.
@@ -69,7 +70,7 @@ En Mac, la actualización automática solo funciona si la app está firmada. En 
 npm test
 ```
 
-Las pruebas cubren el intérprete de órdenes (fechas, horas, hábitos y tareas) y el orden de archivos con su deshacer.
+Las pruebas cubren el intérprete de órdenes (fechas, horas, hábitos, tareas y música), el orden de archivos con su deshacer y los iconos. En GitHub, además, se ponen y se quitan iconos de verdad en Windows y en macOS (`test/platform`).
 
 ## Estructura
 
@@ -84,5 +85,7 @@ renderer/player.js   reproductor: tus canciones y sonidos generados al vuelo
 build/installer.nsh  menú de clic derecho «Ordenar con AIVOT» en Windows
 renderer/mascot.*    la ventana flotante de AIVOT
 renderer/panel.*     el panel con sus pestañas
-tools/make-icons.js  genera los iconos desde el SVG (necesita Playwright)
+src/folder-icons.js  iconos de carpeta: dibujos y cómo aplicarlos en cada sistema
+tools/make-icons.js  genera los iconos de la app desde el SVG (necesita Playwright)
+tools/make-folder-icons.js  genera assets/folders/*.png y *.ico
 ```

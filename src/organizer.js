@@ -6,6 +6,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
+const { ICON_FILES } = require('./folder-icons');
 
 const TARGET = 'Ordenado por AIVOT';
 
@@ -102,11 +104,24 @@ function undo(record) {
   try {
     for (const cat of fs.readdirSync(root)) {
       const d = path.join(root, cat);
-      if (fs.statSync(d).isDirectory() && fs.readdirSync(d).length === 0) fs.rmdirSync(d);
+      if (fs.statSync(d).isDirectory()) removeIfEmpty(d);
     }
-    if (fs.readdirSync(root).length === 0) fs.rmdirSync(root);
+    removeIfEmpty(root);
   } catch { /* nada que limpiar */ }
   return { restored, errors };
+}
+
+/** Borra una carpeta de AIVOT si quedó vacía (sin contar los archivos de su icono). */
+function removeIfEmpty(d) {
+  const rest = fs.readdirSync(d).filter((n) => !ICON_FILES.has(n));
+  if (rest.length) return false;
+  if (process.platform === 'win32') {
+    try { execFileSync('attrib', ['-r', '-h', '-s', d + '\\*', '/S'], { windowsHide: true }); } catch { /* sin atributos */ }
+    try { execFileSync('attrib', ['-r', d], { windowsHide: true }); } catch { /* sin atributos */ }
+  }
+  for (const n of fs.readdirSync(d)) fs.unlinkSync(path.join(d, n));
+  fs.rmdirSync(d);
+  return true;
 }
 
 module.exports = { plan, apply, undo, categoryOf, TARGET };

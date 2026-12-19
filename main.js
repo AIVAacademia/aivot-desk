@@ -8,6 +8,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const Store = require('./src/store');
 const organizer = require('./src/organizer');
+const folderIcons = require('./src/folder-icons');
 const { parseCommand } = require('./src/parser');
 const { dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
 
@@ -35,6 +36,7 @@ const DEFAULTS = {
     mascotVisible: true,
     mascotPos: null,
     onboarded: false,
+    folderIcons: true,
     focusGoal: 50,
   },
 };
@@ -161,6 +163,7 @@ function stateData() {
     playlist: d.playlist.map((p) => ({ path: p, name: path.basename(p, path.extname(p)), url: pathToFileURL(p).href })),
     platform: process.platform,
     version: app.getVersion(),
+    icons: folderIcons.ICONS.map((i) => ({ id: i.id, name: i.name })),
   };
 }
 
@@ -323,6 +326,31 @@ const HELP = [
 
 // Único enlace externo que abre la app
 const WEB = { home: 'https://aivaacademia.com/?utm_source=aivot-desk&utm_medium=app' };
+
+// Los iconos se leen desde fuera del paquete asar, porque macOS y Linux necesitan un archivo real
+const ICONS_DIR = path.join(__dirname, 'assets', 'folders').replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+
+async function pickFolder(title) {
+  dialogOpen = true;
+  try {
+    const r = await dialog.showOpenDialog(panel, { title, defaultPath: organizeDir(), properties: ['openDirectory'] });
+    return r.canceled ? null : r.filePaths[0];
+  } finally {
+    dialogOpen = false;
+    panel.focus();
+  }
+}
+
+/** Pone los iconos de AIVOT a las carpetas que creó el organizador (sin bloquear la app). */
+function iconsForOrganized(rec) {
+  const cats = new Set(rec.moves.map((m) => path.dirname(m.to)));
+  const jobs = [...cats].map((d) => folderIcons.setIcon(d, folderIcons.CATEGORY_ICON[path.basename(d)] || 'otros', ICONS_DIR));
+  jobs.push(folderIcons.setIcon(path.join(rec.dir, organizer.TARGET), 'aivot', ICONS_DIR));
+  Promise.allSettled(jobs).then((r) => {
+    const bad = r.filter((x) => x.status === 'rejected');
+    if (bad.length) console.warn('Iconos de carpeta:', bad.map((b) => b.reason.message).join('; '));
+  });
+}
 
 const AMBIENT_NAMES = { rain: 'lluvia', brown: 'ruido marrón', white: 'ruido blanco' };
 
@@ -491,6 +519,7 @@ function handlers() {
   });
   h('org:apply', () => {
     const rec = organizer.apply(organizeDir());
+    if (rec.moved && store.data.settings.folderIcons) iconsForOrganized(rec);
     if (rec.moved) {
       store.data.undo.unshift({ id: uid(), ...rec });
       store.data.undo = store.data.undo.slice(0, 10);
@@ -510,11 +539,33 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons'].includes(key)) return;
     store.data.settings[key] = value;
     if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
     if (key === 'musicVolume') return store.save();
     changed();
+  });
+
+  h('icons:apply', async (id) => {
+    const dir = await pickFolder(`Carpeta para el icono «${(folderIcons.BY_ID[id] || {}).name || ''}»`);
+    if (!dir) return { canceled: true };
+    try {
+      await folderIcons.setIcon(dir, id, ICONS_DIR);
+      setFlash('happy', 2500);
+      return { ok: true, dir: path.basename(dir) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  });
+  h('icons:remove', async () => {
+    const dir = await pickFolder('Carpeta a la que quitarle el icono');
+    if (!dir) return { canceled: true };
+    try {
+      await folderIcons.removeIcon(dir);
+      return { ok: true, dir: path.basename(dir) };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
   });
 
   h('org:setDir', (where) => {
