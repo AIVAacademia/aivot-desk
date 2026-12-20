@@ -49,7 +49,7 @@
     <rect x="28" y="94" width="10" height="22" rx="5" fill="${C.white}" stroke="${C.shade}"/>
     <rect x="82" y="94" width="10" height="22" rx="5" fill="${C.white}" stroke="${C.shade}"/>
     <rect x="42" y="97" width="36" height="15" rx="6" fill="${C.blue}"/>
-    <text x="60" y="108.5" text-anchor="middle" fill="#fff" font-family="system-ui,Segoe UI,sans-serif" font-weight="800" font-size="10" letter-spacing="1">AIVA</text>
+    <text x="60" y="108.5" text-anchor="middle" fill="#fff" font-family="system-ui,Segoe UI,sans-serif" font-weight="800" font-size="9" textLength="29" lengthAdjust="spacingAndGlyphs">AIVOT</text>
     <!-- cabeza -->
     <rect x="18" y="22" width="84" height="64" rx="27" fill="url(#${id}h)"/>
     <!-- audífonos: orejeras -->

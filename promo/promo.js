@@ -93,7 +93,7 @@ function stateData() {
     settings: S.settings,
     undo: S.undo,
     playlist: S.playlist,
-    version: '1.3.0',
+    version: '1.4.1',
     icons: ICONS,
     platform: 'win32',
   };
