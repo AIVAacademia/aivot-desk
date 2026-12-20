@@ -1,7 +1,7 @@
 {
   "name": "aivot-desk",
   "productName": "AIVOT Desk",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "AIVOT, tu compañero de escritorio de AIVA Academia: foco, tareas, recordatorios, hábitos y orden de archivos.",
   "main": "main.js",
   "author": "AIVA Academia",

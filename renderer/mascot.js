@@ -34,12 +34,26 @@ aivot.on('tick', ({ timer, expr }) => {
   }
 });
 
+// Reloj arriba de AIVOT (se puede apagar en Ajustes)
+const clock = document.getElementById('clock');
+const hhmm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+let clockOn = false;
+function drawClock() { if (clockOn) clock.textContent = hhmm.format(new Date()); }
+function applySettings(s) {
+  clockOn = !!(s && s.settings && s.settings.notchClock);
+  document.body.classList.toggle('clock', clockOn);
+  drawClock();
+}
+setInterval(drawClock, 1000);
+aivot.on('state', applySettings);
+aivot.invoke('state').then(applySettings);
+
 aivot.on('cursor', ({ dx, dy }) => bot.look(dx, dy));
 
 // Clic = abrir panel; arrastrar = mover; clic derecho = menú
 let down = null;
 let moved = false;
-const hit = document.getElementById('bot');
+for (const hit of [document.getElementById('bot'), clock]) {
 hit.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   down = { x: e.screenX, y: e.screenY };
@@ -61,6 +75,7 @@ hit.addEventListener('pointerup', () => {
   else aivot.invoke('panel:toggle');
   down = null;
 });
+}
 badge.addEventListener('click', () => aivot.invoke('panel:toggle'));
 // No abrir archivos soltados encima de AIVOT
 window.addEventListener('dragover', (e) => e.preventDefault());

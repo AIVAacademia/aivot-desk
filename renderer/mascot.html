@@ -6,6 +6,10 @@
 <title>AIVOT</title>
 <style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+  #clock { position: absolute; left: 50%; top: 0; transform: translateX(-50%); min-width: 92px; height: 24px; padding: 0 12px; box-sizing: border-box; background: #000; border-radius: 0 0 13px 13px; display: none; align-items: center; justify-content: center; font: 600 12px/1 system-ui, "Segoe UI", -apple-system, sans-serif; color: #cfd8ea; letter-spacing: .3px; white-space: nowrap; z-index: 2; cursor: grab; box-shadow: 0 2px 6px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; }
+  body.clock #clock { display: flex; }
+  body.clock #rig { top: 20px; }
+  body.clock #badge { top: 192px; }
   #rig { position: absolute; left: 50%; top: 0; width: 120px; margin-left: -60px; transform-origin: 60px 0; will-change: transform; }
   #cord { width: 3px; height: 38px; margin: 0 auto; background: repeating-linear-gradient(#c9d6ee 0 4px, #8ea4cc 4px 7px); border-radius: 2px; }
   #bot { width: 120px; height: 140px; margin-top: -14px; cursor: grab; }
@@ -16,6 +20,7 @@
 </style>
 </head>
 <body>
+  <div id="clock" class="hit" title="Clic para abrir el panel"></div>
   <div id="rig">
     <div id="cord"></div>
     <div id="bot" class="hit"></div>

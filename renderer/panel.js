@@ -163,6 +163,7 @@ function render(s) {
       el('img', { src: `../assets/folders/${i.id}.png`, alt: '' }), i.name)));
   }
   $('#setMusicFocus2').checked = !!s.settings.musicWithFocus;
+  $('#setClock').checked = !!s.settings.notchClock;
 
   // Ordenar
   $('#orgDir').textContent = s.settings.organizeDir;
@@ -200,6 +201,7 @@ $('#habForm').addEventListener('submit', (e) => {
 
 $('#setLaunch').addEventListener('change', (e) => aivot.invoke('settings:set', 'launchAtLogin', e.target.checked));
 $('#setAutoBreak').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoBreak', e.target.checked));
+$('#setClock').addEventListener('change', (e) => aivot.invoke('settings:set', 'notchClock', e.target.checked));
 $('#setAutoHide').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoHide', e.target.checked));
 $('#setGoal').addEventListener('change', (e) => aivot.invoke('settings:set', 'focusGoal', Math.max(10, Math.min(600, +e.target.value || 50))));
 $('#toggleMascot').addEventListener('click', () => aivot.invoke('mascot:toggle'));

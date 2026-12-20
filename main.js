@@ -35,6 +35,7 @@ const DEFAULTS = {
     launchAtLogin: false,
     mascotVisible: true,
     mascotPos: null,
+    notchClock: true,
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -42,7 +43,7 @@ const DEFAULTS = {
 };
 
 const MASCOT_W = 170;
-const MASCOT_H = 210;
+const MASCOT_H = 232;
 const PANEL_W = 460;
 const PANEL_H = 620;
 
@@ -190,7 +191,7 @@ function player(cmd, arg) {
 }
 
 function sendState() {
-  if (panel && !panel.isDestroyed()) panel.webContents.send('state', stateData());
+  broadcast('state', stateData());
 }
 
 function changed() {
@@ -539,7 +540,7 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock'].includes(key)) return;
     store.data.settings[key] = value;
     if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
     if (key === 'musicVolume') return store.save();
