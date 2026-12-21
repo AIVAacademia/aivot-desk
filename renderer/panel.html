@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' data: aivot-model:; img-src 'self' data:; media-src 'self' file: blob: data:">
 <title>AIVOT</title>
 <link rel="stylesheet" href="panel.css">
 </head>
@@ -140,9 +140,16 @@
         <label>Formato de hora <select id="setClockFmt" class="sel"><option value="12">12 horas (3:30 p. m.)</option><option value="24">24 horas (15:30)</option></select></label>
         <label>Meta diaria de foco <input type="number" id="setGoal" min="10" max="600" step="5" class="num"> min</label>
       </div>
+      <div class="card" id="voiceCard">
+        <span class="k">Voz</span>
+        <p class="hint" id="voiceInfo">Háblale a AIVOT sin internet. Se descarga una sola vez (40 MB) y tu voz nunca sale de tu computadora.</p>
+        <div class="bar" id="voiceBar" hidden><i id="voiceBarIn"></i></div>
+        <div class="row" id="voiceGetRow"><button class="btn primary" id="voiceGet">🎙 Activar la voz</button></div>
+        <label class="opt" id="voiceOnRow" hidden><input type="checkbox" id="setVoice"> Hablarle a AIVOT</label>
+      </div>
       <div class="card">
         <span class="k">Atajos</span>
-        <p class="hint"><kbd id="kMod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> abre el panel y te deja escribirle a AIVOT.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> pausa o sigue la música.<br>Arrastra a AIVOT para moverlo. Clic derecho sobre él para más opciones.</p>
+        <p class="hint"><kbd id="kMod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> abre el panel y te deja escribirle a AIVOT.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> pausa o sigue la música.<br>Arrastra a AIVOT para moverlo. <b>Mantenlo presionado para hablarle.</b> Clic derecho sobre él para más opciones.</p>
         <div class="row"><button class="btn" id="toggleMascot">Ocultar/mostrar a AIVOT</button><button class="btn ghost" id="quitBtn">Salir</button></div>
       </div>
       <div class="card about">
@@ -201,6 +208,7 @@
 </div>
 <script src="aivot.js"></script>
 <script src="player.js"></script>
+<script src="voice.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

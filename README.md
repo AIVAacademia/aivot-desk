@@ -17,7 +17,7 @@ Funciona en Windows, macOS y Linux. Trabaja sin internet, sin cuentas y sin IA d
 | **Iconos para carpetas** | 16 iconos con el estilo de AIVOT. Las carpetas que crea el organizador (Imágenes, Documentos, Videos…) los reciben solas, y esto se puede apagar. Además, en Ordenar → «Iconos para carpetas» puedes ponerle a **cualquier carpeta** un icono de Trabajo, Estudios, Proyectos, Juegos, Favoritos, Finanzas o Personal, y quitarlo cuando quieras. Funciona en Windows, en macOS y en los Linux con GNOME, Cinnamon o MATE. |
 | **Abrir apps y páginas** | «abre spotify», «abre word y excel», «abre youtube», «abre mis descargas». Busca entre las apps instaladas (las del menú Inicio en Windows, Aplicaciones en Mac y el menú de apps en Linux). Si no la encuentra, abre la página web conocida (YouTube, Gmail, WhatsApp Web…) o la dirección que escribas, como «abre aivaacademia.com». |
 | **Reloj arriba** | AIVOT cuelga de una pequeña cápsula negra que muestra la hora, como la muesca de una laptop. Un clic en ella abre el panel, y también sirve para arrastrar a AIVOT. Se apaga en ⚙ Ajustes → «Mostrar la hora arriba de AIVOT», y ahí mismo eliges 12 horas (3:30 p. m.) o 24 horas (15:30). |
-| **Voz** | El botón 🎙 usa el dictado del sistema: Windows + H en Windows, o Fn dos veces en Mac. |
+| **Voz** | **Mantén presionado a AIVOT**, dile lo que quieras («foco de 25 minutos», «recuérdame llamar a Flor a las 6 de la tarde», «pon lluvia», «abre la calculadora») y suelta. También puedes tocar 🎙 en el panel. Funciona **sin internet**: la primera vez se descarga el modelo de voz en español (40 MB, de [Vosk](https://alphacephei.com/vosk/), licencia Apache 2.0) desde ⚙ Ajustes → Voz, y tu voz nunca sale de la computadora. |
 | **Estado de ánimo** | AIVOT se concentra contigo, celebra cuando terminas, se duerme si no usas la compu y se alarma cuando tiene un aviso para ti. |
 
 Escribe «ayuda» en la barra para ver todos los ejemplos.
@@ -65,6 +65,8 @@ El instalador de Windows lo agrega solo (`build/installer.nsh`) y lo quita al de
 5. Las apps ya instaladas encuentran la versión nueva, la descargan en segundo plano y la instalan al cerrarse.
 
 En Mac, la actualización automática solo funciona si la app está firmada. En Windows y Linux funciona sin firma.
+
+**Modelo de voz.** Está publicado aparte, como pre-release `modelo-voz-es` (así no cuenta como «última versión»). Lo crea **Actions → «Publicar modelo de voz»**. Si lo vuelves a publicar, actualiza el `sha256` de `VOICE` en `main.js` con el que muestran las notas del pre-release.
 
 ## Pruebas
 

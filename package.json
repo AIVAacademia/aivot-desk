@@ -1,7 +1,7 @@
 {
   "name": "aivot-desk",
   "productName": "AIVOT Desk",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "AIVOT, tu compañero de escritorio de AIVA Academia: foco, tareas, recordatorios, hábitos y orden de archivos.",
   "main": "main.js",
   "author": "AIVA Academia",
@@ -51,7 +51,10 @@
         }
       ],
       "category": "public.app-category.productivity",
-      "artifactName": "AIVOT-Desk-${version}-${arch}.${ext}"
+      "artifactName": "AIVOT-Desk-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "AIVOT te escucha solo mientras lo mantienes presionado, para entender lo que le pides. Tu voz no sale de tu computadora."
+      }
     },
     "linux": {
       "target": "AppImage",
@@ -77,7 +80,8 @@
     ]
   },
   "dependencies": {
-    "electron-updater": "^6.8.11"
+    "electron-updater": "^6.8.11",
+    "vosk-browser": "^0.0.8"
   },
   "repository": {
     "type": "git",

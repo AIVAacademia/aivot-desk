@@ -66,4 +66,33 @@ function uid() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 }
 
-module.exports = { DAY, dayKey, addDays, streak, norm, formatWhen, hhmm, capitalize, uid, WEEKDAYS };
+// Números dichos en voz alta → cifras: «foco de cuarenta minutos» → «foco de 40 minutos».
+// «un», «uno» y «una» sueltos se dejan como están («tomé un vaso de agua»).
+const UNITS = { uno: 1, un: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9 };
+const SMALL = { cero: 0, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20,
+  veintiuno: 21, veintiun: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29 };
+const TENS = { treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
+function wordsToNumbers(text) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const k = (j) => norm(words[j] || '').toLowerCase();
+    let w = k(i), n = null, used = 1;
+    if (w === 'cien') n = 100;
+    else if (w === 'ciento') { n = 100; }
+    else if (TENS[w] != null) n = TENS[w];
+    else if (SMALL[w] != null) n = SMALL[w];
+    else if (UNITS[w] != null && !['un', 'uno', 'una'].includes(w)) n = UNITS[w];
+    if (n == null) { out.push(words[i]); continue; }
+    if (w === 'ciento') {
+      const t = k(i + 1);
+      if (TENS[t] != null) { n += TENS[t]; used++; if (k(i + 2) === 'y' && UNITS[k(i + 3)] != null) { n += UNITS[k(i + 3)]; used += 2; } }
+      else if (SMALL[t] != null) { n += SMALL[t]; used++; } else if (UNITS[t] != null) { n += UNITS[t]; used++; }
+    } else if (TENS[w] != null && k(i + 1) === 'y' && UNITS[k(i + 2)] != null) { n += UNITS[k(i + 2)]; used += 2; }
+    out.push(String(n));
+    i += used - 1;
+  }
+  return out.join(' ');
+}
+
+module.exports = { wordsToNumbers, DAY, dayKey, addDays, streak, norm, formatWhen, hhmm, capitalize, uid, WEEKDAYS };

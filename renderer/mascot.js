@@ -57,29 +57,50 @@ aivot.invoke('state').then(applySettings);
 
 aivot.on('cursor', ({ dx, dy }) => bot.look(dx, dy));
 
-// Clic = abrir panel; arrastrar = mover; clic derecho = menú
+// Clic = abrir panel; arrastrar = mover; mantener presionado = hablarle; clic derecho = menú
 let down = null;
 let moved = false;
+let holdTimer = null;
+let talking = false;
+let held = false;
 for (const hit of [document.getElementById('bot'), clock]) {
 hit.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
   down = { x: e.screenX, y: e.screenY };
   moved = false;
   hit.setPointerCapture(e.pointerId);
+  clearTimeout(holdTimer);
+  held = false;
+  if (hit.id === 'bot') holdTimer = setTimeout(async () => {
+    if (!down || moved) return;
+    held = true;
+    const ok = await aivot.invoke('voice:start', 'mascot');
+    if (down) talking = ok;
+    else if (ok) aivot.invoke('voice:stop'); // ya lo soltaron mientras pedíamos el micrófono
+  }, 450);
 });
 hit.addEventListener('pointermove', (e) => {
   if (!down) return;
   const dx = e.screenX - down.x;
   const dy = e.screenY - down.y;
-  if (!moved && Math.hypot(dx, dy) < 5) return;
+  if (talking || (!moved && Math.hypot(dx, dy) < 5)) return;
   moved = true;
+  clearTimeout(holdTimer);
   aivot.invoke('mascot:drag', { dx, dy });
   down = { x: e.screenX, y: e.screenY };
 });
 hit.addEventListener('pointerup', () => {
+  clearTimeout(holdTimer);
   if (!down) return;
+  if (talking) { talking = false; down = null; aivot.invoke('voice:stop'); return; }
+  if (held) { down = null; return; }
   if (moved) aivot.invoke('mascot:dragEnd');
   else aivot.invoke('panel:toggle');
+  down = null;
+});
+hit.addEventListener('pointercancel', () => {
+  clearTimeout(holdTimer);
+  if (talking) { talking = false; aivot.invoke('voice:stop'); }
   down = null;
 });
 }

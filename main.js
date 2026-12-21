@@ -1,17 +1,17 @@
 'use strict';
 const {
   app, BrowserWindow, ipcMain, screen, Notification, Tray, Menu, globalShortcut,
-  dialog, shell, powerMonitor, nativeImage,
+  dialog, shell, powerMonitor, nativeImage, protocol, net, session, systemPreferences,
 } = require('electron');
+const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
-const { pathToFileURL } = require('url');
 const Store = require('./src/store');
 const organizer = require('./src/organizer');
 const folderIcons = require('./src/folder-icons');
 const apps = require('./src/apps');
 const { parseCommand } = require('./src/parser');
-const { dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
+const { wordsToNumbers, dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
 const h12 = () => store.data.settings.clockFormat !== '24';
 
 // Actualizaciones automáticas desde las versiones publicadas en GitHub (solo en la app instalada)
@@ -20,6 +20,8 @@ try { ({ autoUpdater } = require('electron-updater')); } catch { /* en desarroll
 
 if (process.env.AIVOT_DATA_DIR) app.setPath('userData', process.env.AIVOT_DATA_DIR);
 if (!app.requestSingleInstanceLock()) app.quit();
+// El modelo de voz se sirve a la app con este esquema propio (solo ese archivo)
+protocol.registerSchemesAsPrivileged([{ scheme: 'aivot-model', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 
 const DEFAULTS = {
   tasks: [],
@@ -39,6 +41,7 @@ const DEFAULTS = {
     mascotPos: null,
     notchClock: true,
     clockFormat: '12',
+    voice: false,
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -55,6 +58,7 @@ let dialogOpen = false;
 const timer = { mode: 'idle', duration: 0, endsAt: 0, remaining: 0, paused: false, startedAt: 0 };
 let flash = null;
 let music = { playing: false, title: '' };
+let listening = false;
 const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'flac', 'webm'];
 
 /* ---------- Ventanas ---------- */
@@ -125,6 +129,7 @@ function togglePanel() {
 
 function expr() {
   const now = Date.now();
+  if (listening) return 'listen';
   if (flash && flash.until > now) return flash.expr;
   if (timer.mode === 'focus') return timer.paused ? 'normal' : 'focus';
   if (timer.mode === 'break') return 'happy';
@@ -395,9 +400,20 @@ function addMusic(paths) {
   return added;
 }
 
-function runCommand(text) {
+// Errores típicos del reconocimiento de voz que no cambian el sentido
+function voiceFix(t) {
+  return wordsToNumbers(t)
+    .replace(/^(?:focos|foto|fotos|poco|loco|joco|toco|fuego) (de|por) (\d+)/i, 'foco $1 $2')
+    .replace(/^(?:foto|poco|loco)$/i, 'foco');
+}
+
+function runCommand(text, voice = false) {
+  if (voice) text = voiceFix(text);
   const c = parseCommand(text, new Date());
   const d = store.data;
+  if (voice && c.type === 'task' && c.fallback) {
+    return { ok: false, message: `Entendí «${text}», pero no sé qué hacer con eso. Inténtalo de nuevo, o di «anota …» para guardar una tarea.` };
+  }
   switch (c.type) {
     case 'empty':
       return { ok: false, message: 'Escríbeme algo. Prueba «ayuda».' };
@@ -483,12 +499,103 @@ async function openApps(names) {
   return { ok: opened.length > 0, message: parts.join(' ') };
 }
 
+/* ---------- Voz (sin internet, con Vosk) ---------- */
+const VOICE = {
+  file: 'vosk-model-small-es-0.42.tar.gz',
+  url: 'https://github.com/AIVAacademia/aivot-desk/releases/download/modelo-voz-es/vosk-model-small-es-0.42.tar.gz',
+  sha256: '5dbb5ded61e1260c6bad090de627567d2fa8d1ae58002e943c78705c4e2229be',
+};
+const voiceDir = () => path.join(app.getPath('userData'), 'voz');
+const voiceFile = () => path.join(voiceDir(), VOICE.file);
+const voiceReady = () => fs.existsSync(voiceFile());
+let voiceDownload = null;
+
+function downloadVoice() {
+  if (voiceDownload) return voiceDownload;
+  voiceDownload = (async () => {
+    fs.mkdirSync(voiceDir(), { recursive: true });
+    const tmp = voiceFile() + '.part';
+    const res = await net.fetch(VOICE.url);
+    if (!res.ok) throw new Error(`no pude descargarla (error ${res.status})`);
+    const total = Number(res.headers.get('content-length')) || 0;
+    const hash = require('crypto').createHash('sha256');
+    const out = fs.createWriteStream(tmp);
+    let got = 0, lastSent = 0;
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      hash.update(value);
+      got += value.length;
+      if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
+      if (Date.now() - lastSent > 200 && panel) { lastSent = Date.now(); panel.webContents.send('voice', { cmd: 'progress', got, total }); }
+    }
+    await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
+    if (hash.digest('hex') !== VOICE.sha256) { fs.rmSync(tmp, { force: true }); throw new Error('el archivo llegó dañado, inténtalo de nuevo'); }
+    fs.renameSync(tmp, voiceFile());
+    store.data.settings.voice = true;
+    changed();
+    return true;
+  })().finally(() => { voiceDownload = null; });
+  return voiceDownload;
+}
+
+async function micAllowed() {
+  if (process.platform !== 'darwin') return true;
+  try {
+    if (systemPreferences.getMediaAccessStatus('microphone') === 'granted') return true;
+    return await systemPreferences.askForMediaAccess('microphone');
+  } catch { return true; }
+}
+
+async function voiceStart(from) {
+  if (!voiceReady() || !store.data.settings.voice) {
+    showPanel('ajustes');
+    panel.webContents.send('voice', { cmd: 'setup' });
+    return false;
+  }
+  if (!(await micAllowed())) {
+    showPanel();
+    panel.webContents.send('voice', { cmd: 'denied' });
+    return false;
+  }
+  listening = true;
+  broadcast('tick', tickData());
+  panel.webContents.send('voice', { cmd: 'start', from });
+  return true;
+}
+
+function voiceStop() {
+  if (!listening) return;
+  listening = false;
+  broadcast('tick', tickData());
+  panel.webContents.send('voice', { cmd: 'stop' });
+}
+
+function setupVoice() {
+  protocol.handle('aivot-model', () => (voiceReady() ? net.fetch(pathToFileURL(voiceFile()).toString()) : new Response('', { status: 404 })));
+  const ours = (wc) => wc && panel && !panel.isDestroyed() && wc.id === panel.webContents.id;
+  session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    cb(perm === 'media' && ours(wc) && !(details.mediaTypes || []).includes('video'));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && ours(wc));
+}
+
 /* ---------- IPC ---------- */
 
 function handlers() {
   const h = (ch, fn) => ipcMain.handle(ch, (_e, ...a) => fn(...a));
   h('state', () => stateData());
-  h('command', (text) => runCommand(String(text || '').slice(0, 500)));
+  h('command', (text, opts) => { const t = String(text || '').slice(0, 500); return runCommand(t, !!(opts && opts.voice)); });
+
+  h('voice:status', () => ({ ready: voiceReady(), on: !!store.data.settings.voice, downloading: !!voiceDownload }));
+  h('voice:download', async () => {
+    try { await downloadVoice(); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+  });
+  h('voice:start', (from) => voiceStart(from === 'mascot' ? 'mascot' : 'panel'));
+  h('voice:stop', voiceStop);
+  h('voice:end', () => { if (listening) { listening = false; broadcast('tick', tickData()); } });
+  h('voice:show', () => showPanel());
 
   h('timer:start', (mode, minutes) => startTimer(mode === 'break' ? 'break' : 'focus', Math.max(1, Math.min(180, Number(minutes) || 25))));
   h('timer:pause', pauseTimer);
@@ -556,7 +663,8 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice'].includes(key)) return;
+    if (key === 'voice' && value && !voiceReady()) return;
     if (key === 'clockFormat' && value !== '12' && value !== '24') return;
     store.data.settings[key] = value;
     if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
@@ -712,6 +820,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId('com.aivaacademia.aivotdesk');
 
   handlers();
+  setupVoice();
   createMascot();
   createPanel();
   createTray();

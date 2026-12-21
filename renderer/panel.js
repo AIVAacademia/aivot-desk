@@ -256,28 +256,92 @@ function reply(r) {
   clearTimeout(replyTimer);
   replyTimer = setTimeout(() => { box.hidden = true; }, r.message.length > 120 ? 14000 : 7000);
 }
-$('#cmdForm').addEventListener('submit', async (e) => {
+$('#cmdForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const v = $('#cmdIn').value.trim();
+  send($('#cmdIn').value.trim());
+});
+async function send(v, opts) {
   if (!v) return;
   $('#cmdIn').value = '';
-  const r = await aivot.invoke('command', v);
+  const r = await aivot.invoke('command', v, opts);
   reply(r);
   if (r.tab) go(r.tab);
   if (r.action === 'preview') preview();
-});
+}
 $('#cmdIn').addEventListener('focus', () => mini.setExpr('listen'));
 
 // Voz: usamos el dictado del sistema, que funciona sin conexión y sin cuentas.
+/* ---------- Voz ---------- */
 $('#micBtn').addEventListener('click', () => {
-  $('#cmdIn').focus();
-  const how = aivot.platform === 'darwin'
-    ? 'Pulsa dos veces la tecla Fn (o 🎙 en el teclado) y habla. Luego Enter.'
-    : aivot.platform === 'win32'
-      ? 'Pulsa Windows + H y habla. Luego Enter.'
-      : 'Usa el dictado de tu sistema y luego Enter.';
-  reply({ ok: true, message: '🎙 Te escucho. ' + how });
+  if (AivotVoice.active) aivot.invoke('voice:stop');
+  else aivot.invoke('voice:start', 'panel');
 });
+AivotVoice.onLimit = () => aivot.invoke('voice:stop');
+let voiceFrom = 'panel';
+const cmdPlaceholder = $('#cmdIn').placeholder;
+function listeningUI(on) {
+  $('#micBtn').classList.toggle('rec', on);
+  $('#cmdIn').placeholder = on ? '🎙 Te escucho… habla y luego suelta' : cmdPlaceholder;
+}
+async function listenStart(from) {
+  voiceFrom = from;
+  if (from === 'panel') $('#cmdIn').value = '';
+  listeningUI(true);
+  try {
+    await AivotVoice.start({ onPartial: (t) => { $('#cmdIn').value = t; } });
+  } catch (e) {
+    listeningUI(false);
+    aivot.invoke('voice:end');
+    const msg = /Permission|NotAllowed/i.test(e && (e.name + e.message)) ? 'No tengo permiso para usar el micrófono. Revísalo en la configuración de privacidad de tu sistema.'
+      : /NotFound|DevicesNotFound/i.test(e && (e.name + e.message)) ? 'No encontré un micrófono conectado.'
+        : 'No pude escucharte: ' + ((e && e.message) || e);
+    aivot.invoke('voice:show');
+    reply({ ok: false, message: msg });
+  }
+}
+async function listenStop() {
+  const text = await AivotVoice.stop();
+  listeningUI(false);
+  aivot.invoke('voice:end');
+  if (!text) {
+    if (voiceFrom === 'panel') reply({ ok: false, message: 'No te escuché bien. Mantén presionado, habla y suelta cuando termines.' });
+    return;
+  }
+  if (voiceFrom === 'mascot') await aivot.invoke('voice:show');
+  send(text, { voice: true });
+}
+function voiceCard(st) {
+  const ready = st.ready;
+  $('#voiceGetRow').hidden = ready || st.downloading;
+  $('#voiceOnRow').hidden = !ready;
+  $('#setVoice').checked = ready && st.on;
+  $('#voiceInfo').innerHTML = ready
+    ? 'Mantén presionado a AIVOT (o toca 🎙 aquí abajo), habla y suelta. Funciona sin internet y tu voz nunca sale de tu computadora.'
+    : 'Háblale a AIVOT sin internet. Se descarga una sola vez (40 MB) y tu voz nunca sale de tu computadora.';
+}
+async function refreshVoice() { const st = await aivot.invoke('voice:status'); voiceCard(st); return st; }
+$('#voiceGet').addEventListener('click', async () => {
+  $('#voiceGetRow').hidden = true;
+  $('#voiceBar').hidden = false;
+  $('#voiceInfo').textContent = 'Descargando la voz de AIVOT…';
+  const r = await aivot.invoke('voice:download');
+  $('#voiceBar').hidden = true;
+  if (!r.ok) { reply({ ok: false, message: 'No pude activar la voz: ' + r.error }); refreshVoice(); return; }
+  $('#voiceInfo').textContent = 'Preparando la voz (solo la primera vez)…';
+  try { await AivotVoice.load(); } catch (e) { reply({ ok: false, message: 'No pude preparar la voz: ' + e.message }); }
+  await refreshVoice();
+  reply({ ok: true, message: '🎙 ¡Listo! Mantén presionado a AIVOT, dime algo como «foco de 25 minutos» y suelta.' });
+});
+$('#setVoice').addEventListener('change', (e) => aivot.invoke('settings:set', 'voice', e.target.checked));
+aivot.on('voice', (m) => {
+  if (m.cmd === 'start') listenStart(m.from);
+  else if (m.cmd === 'stop') listenStop();
+  else if (m.cmd === 'progress') { $('#voiceBar').hidden = false; $('#voiceGetRow').hidden = true; $('#voiceBarIn').style.width = (m.total ? Math.round((m.got / m.total) * 100) : 50) + '%'; $('#voiceInfo').textContent = `Descargando la voz de AIVOT… ${Math.round(m.got / 1e6)} de ${Math.round((m.total || 40e6) / 1e6)} MB`; }
+  else if (m.cmd === 'setup') { go('ajustes'); refreshVoice(); $('#voiceCard').scrollIntoView({ block: 'center' }); reply({ ok: true, message: 'Para hablarme, primero activa la voz aquí 👇 (una sola vez).' }); }
+  else if (m.cmd === 'denied') reply({ ok: false, message: 'Necesito permiso para usar el micrófono: Ajustes del Sistema → Privacidad y seguridad → Micrófono → AIVOT Desk.' });
+});
+// Si la voz está lista, la preparamos en segundo plano para que responda al instante
+refreshVoice().then((st) => { if (st.ready && st.on) setTimeout(() => AivotVoice.load().catch(() => {}), 4000); });
 
 aivot.invoke('state').then(render);
 

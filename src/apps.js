@@ -11,7 +11,7 @@ const clean = (s) => norm(String(s || '')).replace(/[®™©]/g, '').replace(/[^
 
 // Nombres en español → cómo se suelen llamar las apps en cada sistema
 const ALIASES = {
-  calculadora: ['calculadora', 'calculator', 'calc', 'gnome calculator'],
+  calculadora: ['calculadora', 'calculator', 'gnome calculator', 'kcalc'],
   'bloc de notas': ['bloc de notas', 'notepad', 'textedit', 'editor de texto', 'text editor', 'gedit'],
   notas: ['notas', 'notes', 'sticky notes', 'notas rapidas', 'bloc de notas', 'notepad'],
   navegador: ['google chrome', 'microsoft edge', 'firefox', 'safari', 'brave', 'opera'],
