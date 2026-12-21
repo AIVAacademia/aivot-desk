@@ -1,0 +1,33 @@
+name: Publicar modelo de voz
+# Descarga el modelo de voz en español de Vosk y lo publica como pre-release «modelo-voz-es»,
+# que es de donde AIVOT Desk lo baja la primera vez que activas la voz.
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MODEL: vosk-model-small-es-0.42
+    steps:
+      - name: Descargar y empaquetar
+        run: |
+          curl -fsSL -o model.zip "https://alphacephei.com/vosk/models/$MODEL.zip"
+          unzip -q model.zip
+          tar --sort=name --mtime='2022-01-01 00:00Z' --owner=0 --group=0 --numeric-owner -cf - "$MODEL" | gzip -n -9 > "$MODEL.tar.gz"
+          sha256sum "$MODEL.tar.gz" | tee sha256.txt
+      - name: Publicar como pre-release
+        run: |
+          cat > notes.md <<NOTES
+          Modelo de reconocimiento de voz en español que usa AIVOT Desk para entender lo que le dices **sin internet**.
+          La app lo descarga sola la primera vez que activas la voz (⚙ Ajustes → Voz); no hace falta bajarlo a mano.
+
+          - Modelo: \`$MODEL\` de Vosk / Alpha Cephei (https://alphacephei.com/vosk/models), licencia Apache 2.0, sin cambios, empaquetado como .tar.gz.
+          - SHA-256: \`$(cut -d' ' -f1 sha256.txt)\`
+          NOTES
+          gh release delete modelo-voz-es -R "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create modelo-voz-es "$MODEL.tar.gz" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Modelo de voz en español (para AIVOT Desk)" --notes-file notes.md --prerelease --latest=false
