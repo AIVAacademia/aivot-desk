@@ -39,15 +39,19 @@ function norm(s) {
 
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-function hhmm(d) {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+/** Hora como «15:30» o, con h12, «3:30 p. m.» */
+function hhmm(d, h12 = false) {
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  if (!h12) return `${String(d.getHours()).padStart(2, '0')}:${mm}`;
+  const h = d.getHours();
+  return `${h % 12 || 12}:${mm} ${h < 12 ? 'a. m.' : 'p. m.'}`;
 }
 
 /** "hoy a las 18:00", "mañana a las 09:00", "el viernes a las 10:00", "24/12 a las 08:00". */
-function formatWhen(at, now = new Date()) {
+function formatWhen(at, now = new Date(), h12 = false) {
   const d = new Date(at);
   const diff = Math.round((new Date(dayKey(d)) - new Date(dayKey(now))) / DAY);
-  const t = `a las ${hhmm(d)}`;
+  const t = `a ${d.getHours() % 12 === 1 && h12 ? 'la' : 'las'} ${hhmm(d, h12)}`;
   if (diff === 0) return `hoy ${t}`;
   if (diff === 1) return `mañana ${t}`;
   if (diff > 1 && diff < 7) return `el ${WEEKDAYS[d.getDay()]} ${t}`;

@@ -36,11 +36,18 @@ aivot.on('tick', ({ timer, expr }) => {
 
 // Reloj arriba de AIVOT (se puede apagar en Ajustes)
 const clock = document.getElementById('clock');
-const hhmm = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 let clockOn = false;
-function drawClock() { if (clockOn) clock.textContent = hhmm.format(new Date()); }
+let h12 = true;
+function drawClock() {
+  if (!clockOn) return;
+  const d = new Date();
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const h = d.getHours();
+  clock.textContent = h12 ? `${h % 12 || 12}:${mm} ${h < 12 ? 'a. m.' : 'p. m.'}` : `${String(h).padStart(2, '0')}:${mm}`;
+}
 function applySettings(s) {
   clockOn = !!(s && s.settings && s.settings.notchClock);
+  h12 = !(s && s.settings && s.settings.clockFormat === '24');
   document.body.classList.toggle('clock', clockOn);
   drawClock();
 }

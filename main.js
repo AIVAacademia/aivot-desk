@@ -9,8 +9,10 @@ const { pathToFileURL } = require('url');
 const Store = require('./src/store');
 const organizer = require('./src/organizer');
 const folderIcons = require('./src/folder-icons');
+const apps = require('./src/apps');
 const { parseCommand } = require('./src/parser');
 const { dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
+const h12 = () => store.data.settings.clockFormat !== '24';
 
 // Actualizaciones automáticas desde las versiones publicadas en GitHub (solo en la app instalada)
 let autoUpdater = null;
@@ -36,6 +38,7 @@ const DEFAULTS = {
     mascotVisible: true,
     mascotPos: null,
     notchClock: true,
+    clockFormat: '12',
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -151,7 +154,7 @@ function stateData() {
     reminders: d.reminders
       .filter((r) => !r.done)
       .sort((a, b) => a.at - b.at)
-      .map((r) => ({ ...r, when: formatWhen(r.at, now) })),
+      .map((r) => ({ ...r, when: formatWhen(r.at, now, h12()) })),
     habits: d.habits.map((h) => ({ ...h, today: h.log[today] || 0, streak: streak(h.log, h.goal, now) })),
     focus: {
       today: d.focusLog[today] || 0,
@@ -314,7 +317,7 @@ function incHabit(h, amount) {
 }
 
 const HELP = [
-  '«recuérdame llamar a Flor a las 18»',
+  '«recuérdame llamar a Flor a las 6 p. m.» (también entiende «a las 18»)',
   '«recuérdame sacar la pizza en 20 minutos»',
   '«recuérdame tomar agua todos los días a las 10»',
   '«foco de 40 minutos» · «pausa 5» · «detener»',
@@ -323,6 +326,7 @@ const HELP = [
   '«ordena el escritorio» · «ordena mis descargas»',
   '«pon lluvia» · «pon música» · «siguiente canción» · «pausa la música»',
   '«foco de 50 con lluvia»',
+  '«abre spotify y word» · «abre youtube» · «abre mis descargas»',
 ];
 
 // Único enlace externo que abre la app
@@ -403,9 +407,9 @@ function runCommand(text) {
       d.reminders.push({ id: uid(), text: c.text, at: c.at, repeat: c.repeat, done: false });
       setFlash('happy', 2500);
       changed();
-      return { ok: true, message: `Listo. Te recuerdo «${c.text}» ${c.repeat === 'daily' ? 'todos los días a las ' + formatWhen(c.at).split('a las ')[1] : formatWhen(c.at)}.`, tab: 'avisos' };
+      return { ok: true, message: `Listo. Te recuerdo «${c.text}» ${c.repeat === 'daily' ? 'todos los días ' + formatWhen(c.at, new Date(c.at), h12()).replace(/^hoy /, '') : formatWhen(c.at, new Date(), h12())}.`.replace('..', '.'), tab: 'avisos' };
     case 'needTime':
-      return { ok: false, message: `¿Para cuándo te recuerdo «${c.text}»? Ej.: «… a las 18», «… mañana a las 9» o «… en 20 minutos».` };
+      return { ok: false, message: `¿Para cuándo te recuerdo «${c.text}»? Ej.: «… a las 6 p. m.», «… mañana a las 9» o «… en 20 minutos».` };
     case 'focus':
       startTimer('focus', c.minutes);
       if (c.music) player('play', typeof c.music === 'string' ? c.music : null);
@@ -459,12 +463,24 @@ function runCommand(text) {
       changed();
       return { ok: true, message: `${h.name}: ${h.log[dayKey()]}/${h.goal} hoy.`, tab: 'habitos' };
     }
+    case 'open':
+      return openApps(c.names);
     case 'organize':
       if (c.target) setOrganizeDir(app.getPath(c.target));
       return { ok: true, message: `Mira lo que puedo ordenar en «${path.basename(organizeDir())}». No borro nada y puedes deshacer.`, tab: 'ordenar', action: 'preview' };
     default:
       return { ok: false, message: 'No te entendí. Escribe «ayuda».' };
   }
+}
+
+async function openApps(names) {
+  const { opened, missing } = await apps.openByName(names, { shell, getPath: (k) => app.getPath(k) });
+  const list = (a) => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : a[0];
+  if (opened.length) setFlash('happy', 2000);
+  const parts = [];
+  if (opened.length) parts.push(`Abriendo ${list(opened.map((t) => t.kind === 'site' ? `${t.name} en el navegador` : t.name))} 🚀`);
+  if (missing.length) parts.push(`No encontré ${list(missing.map((m) => `«${m}»`))} en tu computadora. Prueba con el nombre tal como aparece en tu lista de aplicaciones.`);
+  return { ok: opened.length > 0, message: parts.join(' ') };
 }
 
 /* ---------- IPC ---------- */
@@ -540,7 +556,8 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat'].includes(key)) return;
+    if (key === 'clockFormat' && value !== '12' && value !== '24') return;
     store.data.settings[key] = value;
     if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
     if (key === 'musicVolume') return store.save();

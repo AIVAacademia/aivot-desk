@@ -137,6 +137,7 @@
         <label><input type="checkbox" id="setAutoHide"> Ocultar este panel al hacer clic fuera</label>
         <label><input type="checkbox" id="setMusicFocus2"> Música automática con el foco</label>
         <label><input type="checkbox" id="setClock"> Mostrar la hora arriba de AIVOT</label>
+        <label>Formato de hora <select id="setClockFmt" class="sel"><option value="12">12 horas (3:30 p. m.)</option><option value="24">24 horas (15:30)</option></select></label>
         <label>Meta diaria de foco <input type="number" id="setGoal" min="10" max="600" step="5" class="num"> min</label>
       </div>
       <div class="card">
@@ -192,7 +193,7 @@
   <footer class="cmd">
     <div id="reply" class="reply" hidden></div>
     <form id="cmdForm" class="cmdbar">
-      <input id="cmdIn" autocomplete="off" maxlength="500" placeholder="Dile algo a AIVOT: «recuérdame llamar a Flor a las 18»">
+      <input id="cmdIn" autocomplete="off" maxlength="500" placeholder="Dile algo a AIVOT: «recuérdame llamar a Flor a las 6 p. m.»">
       <button type="button" class="icon" id="micBtn" title="Dictar con la voz" aria-label="Dictar con la voz">🎙</button>
       <button class="icon send" aria-label="Enviar">➤</button>
     </form>

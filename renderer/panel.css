@@ -61,6 +61,7 @@ main::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
 .btn:disabled { opacity: .45; cursor: default; }
 .link { background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; padding: 6px 0; }
 input[type=number].num { width: 64px; }
+select.sel { background: var(--bg); color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; outline: none; margin-left: 4px; }
 input:not([type=checkbox]) { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; outline: none; }
 input:focus { border-color: var(--cyan); }
 

@@ -7,7 +7,7 @@
  *   reminder { text, at, repeat }     | needTime { text }
  *   focus { minutes } | break { minutes } | stop | pause | resume
  *   task { text } | habitInc { name, amount } | habitNew { name, goal }
- *   organize { target } | help | empty
+ *   organize { target } | open { names } | help | empty
  *   musicPlay { ambient } | musicPause | musicNext | musicPrev
  */
 const { norm, capitalize, addDays } = require('./util');
@@ -71,7 +71,7 @@ function parseWhen(t, now) {
 
   // Periodo del día (antes de buscar «mañana» como día)
   let period = null;
-  const p = t.cut(/\b(?:de|por) la (manana|tarde|noche)\b|\bdel mediodia\b/);
+  const p = t.cut(/\b(?:de|por) la (manana|tarde|noche|madrugada)\b|\bdel mediodia\b/);
   if (p) period = p[1] || 'tarde';
 
   // Día
@@ -90,21 +90,21 @@ function parseWhen(t, now) {
   let m;
   if (t.cut(/\b(?:al|a el) mediodia\b/)) { h = 12; ampm = 'pm'; }
   else if (t.cut(/\b(?:a la )?medianoche\b/)) { h = 0; ampm = 'am'; }
-  else if ((m = t.cut(new RegExp(`\\b(?:a las?|alas|tipo|para las?|sobre las?)\\s*(\\d{1,2}|${NUMW})(?:[:.h](\\d{2}))?(?: y (media|cuarto))?\\s*(?:hs|h|horas)?\\s*(am|pm|a\\.m\\.?|p\\.m\\.?)?(?=\\W|$)`)))) {
+  else if ((m = t.cut(new RegExp(`\\b(?:a las?|alas|tipo|para las?|sobre las?)\\s*(\\d{1,2}|${NUMW})(?:[:.h](\\d{2}))?(?: y (media|cuarto))?\\s*(?:hs|h|horas)?\\s*(?:([ap])\\.?\\s?m\\b\\.?)?(?=\\W|$)`)))) {
     h = toNum(m[1]);
     min = m[2] ? parseInt(m[2], 10) : m[3] === 'media' ? 30 : m[3] === 'cuarto' ? 15 : 0;
-    if (m[4]) ampm = m[4][0] === 'p' ? 'pm' : 'am';
-  } else if ((m = t.cut(/\b(\d{1,2}):(\d{2})\s*(am|pm)?\b/))) {
+    if (m[4]) ampm = m[4] === 'p' ? 'pm' : 'am';
+  } else if ((m = t.cut(/\b(\d{1,2}):(\d{2})\s*(?:([ap])\.?\s?m\b\.?)?/))) {
     h = parseInt(m[1], 10);
     min = parseInt(m[2], 10);
-    if (m[3]) ampm = m[3];
+    if (m[3]) ampm = m[3] === 'p' ? 'pm' : 'am';
   }
 
   if (h == null && dayOffset == null && weekday == null && !repeat) return null;
   if (h != null && (h > 23 || min > 59)) return null;
 
   if (period === 'tarde' || period === 'noche') ampm = 'pm';
-  if (period === 'manana') ampm = 'am';
+  if (period === 'manana' || period === 'madrugada') ampm = 'am';
 
   const explicitDay = dayOffset != null || weekday != null;
   if (h == null) { h = 9; min = 0; ampm = 'am'; }
@@ -138,6 +138,12 @@ function parseWhen(t, now) {
   return { at: at.getTime(), repeat, explicit: true };
 }
 
+function splitNames(s) {
+  return s.replace(/[.!¡¿?]+$/, '').split(/\s*,\s*|\s+(?:y|e)\s+/i)
+    .map((x) => x.trim().replace(/^(?:(?:el|la|los|las|mi|mis|tambien|también) )+/i, '').replace(/\s+(?:por favor|porfa)$/i, '').trim())
+    .filter(Boolean).slice(0, 6);
+}
+
 function cleanText(s) {
   return capitalize(
     s
@@ -163,6 +169,14 @@ function parseCommand(input, now = new Date()) {
   if (org) {
     const target = { escritorio: 'desktop', descargas: 'downloads', documentos: 'documents' }[org[1]] || null;
     return { type: 'organize', target };
+  }
+
+  // Abrir aplicaciones, páginas o carpetas: «abre spotify y word»
+  const OPEN_RE = /^(?:(?:por favor|porfa|oye|hola|aivot),? )*(?:abre|abri|abrir|abreme|abrime|inicia|ejecuta|lanza|pon(?:me)? en pantalla)\s+(?:(?:el|la|los|las|mi|mis) )?(?:(?:programa|programas|app|apps|aplicacion|aplicaciones|pagina) (?:de |del )?)?/;
+  const om = OPEN_RE.exec(n);
+  if (om) {
+    const names = splitNames(t.o.slice(om[0].length));
+    if (names.length) return { type: 'open', names };
   }
 
   // Recordatorios

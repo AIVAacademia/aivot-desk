@@ -164,6 +164,7 @@ function render(s) {
   }
   $('#setMusicFocus2').checked = !!s.settings.musicWithFocus;
   $('#setClock').checked = !!s.settings.notchClock;
+  $('#setClockFmt').value = s.settings.clockFormat === '24' ? '24' : '12';
 
   // Ordenar
   $('#orgDir').textContent = s.settings.organizeDir;
@@ -171,7 +172,7 @@ function render(s) {
   $('#orgDir').title = s.settings.organizeDir;
   const hist = $('#orgHistory');
   hist.replaceChildren(...(s.undo.length ? [el('span', { class: 'k' }, 'Historial (puedes deshacer)'), el('ul', { class: 'list' }, s.undo.map((u) => el('li', {},
-    el('div', { class: 'txt' }, `${u.moved} archivo${u.moved > 1 ? 's' : ''} ordenado${u.moved > 1 ? 's' : ''}`, el('small', {}, new Date(u.at).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short' }))),
+    el('div', { class: 'txt' }, `${u.moved} archivo${u.moved > 1 ? 's' : ''} ordenado${u.moved > 1 ? 's' : ''}`, el('small', {}, new Date(u.at).toLocaleString('es-PE', { dateStyle: 'medium', timeStyle: 'short', hour12: s.settings.clockFormat !== '24' }))),
     el('button', { class: 'btn small', onclick: () => undo(u.id) }, '↩ Deshacer'),
   )))] : []));
 
@@ -201,6 +202,7 @@ $('#habForm').addEventListener('submit', (e) => {
 
 $('#setLaunch').addEventListener('change', (e) => aivot.invoke('settings:set', 'launchAtLogin', e.target.checked));
 $('#setAutoBreak').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoBreak', e.target.checked));
+$('#setClockFmt').addEventListener('change', (e) => aivot.invoke('settings:set', 'clockFormat', e.target.value));
 $('#setClock').addEventListener('change', (e) => aivot.invoke('settings:set', 'notchClock', e.target.checked));
 $('#setAutoHide').addEventListener('change', (e) => aivot.invoke('settings:set', 'autoHide', e.target.checked));
 $('#setGoal').addEventListener('change', (e) => aivot.invoke('settings:set', 'focusGoal', Math.max(10, Math.min(600, +e.target.value || 50))));

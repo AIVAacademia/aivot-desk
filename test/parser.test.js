@@ -113,3 +113,19 @@ test('tareas', () => {
   assert.equal(f.type, 'task');
   assert.equal(f.fallback, true);
 });
+
+test('horas en formato de 12 horas y abrir apps', () => {
+  const now = new Date(2026, 11, 21, 10, 0);
+  const at = (s) => { const d = new Date(parseCommand(s, now).at); return [d.getDate(), d.getHours(), d.getMinutes()]; };
+  assert.deepStrictEqual(at('recuérdame llamar a las 3 p. m.'), [21, 15, 0]);
+  assert.strictEqual(parseCommand('recuérdame llamar a las 3 p. m.', now).text, 'Llamar');
+  assert.deepStrictEqual(at('recuérdame algo a las 3:30 p.m.'), [21, 15, 30]);
+  assert.deepStrictEqual(at('recuérdame algo a las 11 a. m.'), [21, 11, 0]);
+  assert.deepStrictEqual(at('recuérdame algo a las 9 am'), [22, 9, 0]);
+  assert.deepStrictEqual(at('recuérdame algo a las 12 am'), [22, 0, 0]);
+  assert.deepStrictEqual(at('recuérdame algo a las 3 de la madrugada'), [22, 3, 0]);
+  assert.deepStrictEqual(at('recuérdame algo a las 9 de la noche'), [21, 21, 0]);
+  assert.deepStrictEqual(at('recuérdame ir a mi casa a las 5'), [21, 17, 0]);
+  assert.deepStrictEqual(parseCommand('Abre Google Chrome, Excel y la calculadora', now), { type: 'open', names: ['Google Chrome', 'Excel', 'calculadora'] });
+  assert.deepStrictEqual(parseCommand('oye aivot, abre whatsapp por favor', now).names, ['whatsapp']);
+});
