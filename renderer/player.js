@@ -7,8 +7,8 @@
   };
 
   // Dos «platos» como un DJ: uno suena y el otro prepara la siguiente canción para mezclarla.
-  const decks = [new Audio(), new Audio()];
-  decks.forEach((d) => { d.preload = 'auto'; });
+  const decks = [document.createElement('video'), document.createElement('video')];
+  decks.forEach((d) => { d.preload = 'auto'; d.playsInline = true; d.disablePictureInPicture = false; d.className = 'deck'; });
   let audio = decks[0]; // el plato que manda (el que ves en pantalla)
   let dj = { on: false, seconds: 8 };
   let mix = null; // mezcla en curso: { from, to, start, dur, raf }
@@ -177,6 +177,7 @@
     mix = { from, to, start: 0, dur: Math.max(1, dur), title: t.name };
     to.play().then(() => {
       if (!mix || mix.to !== to) return;
+      followPip();
       mix.start = performance.now();
       step();
     }).catch(() => { endMix(); next(); });
@@ -203,6 +204,7 @@
     from.removeAttribute('src');
     from.load();
     deckLevel(to, 1, 0);
+    followPip();
     emit();
   }
 
@@ -229,7 +231,9 @@
       const secs = mixSeconds(d.duration);
       if (dj.on && !mix && mode === 'file' && tracks.length > 1 && secs >= 1 && left > 0 && left <= secs && !d.paused) mixTo(pos + 1, left);
     }));
-    d.addEventListener('loadedmetadata', mine(() => emitTime()));
+    d.addEventListener('loadedmetadata', mine(() => { emitTime(); followPip(); emit(); }));
+    d.addEventListener('enterpictureinpicture', () => emit());
+    d.addEventListener('leavepictureinpicture', () => { setTimeout(emit, 50); });
   });
 
   /* ---------- API ---------- */
@@ -251,6 +255,7 @@
   function playAmbient(type) {
     endMix();
     audio.pause();
+    if (document.pictureInPictureElement) { pipWanted = false; document.exitPictureInPicture().catch(() => {}); }
     mode = 'ambient';
     ambient = type;
     startAmbient(type);
@@ -316,6 +321,31 @@
     emit();
   }
 
+  /* ---------- Ventana flotante del video ---------- */
+  const hasVideo = (d) => !!d && d.videoWidth > 0 && d.getAttribute('src');
+  let pipWanted = false; // el usuario abrió la ventana flotante
+
+  /** La ventana flotante sigue al video que suena (si el siguiente es solo audio, se cierra). */
+  function followPip() {
+    const el = document.pictureInPictureElement;
+    if (!pipWanted || mode !== 'file') return;
+    if (hasVideo(audio)) {
+      if (el !== audio) audio.requestPictureInPicture().catch(() => {});
+    } else if (el) document.exitPictureInPicture().catch(() => {});
+  }
+
+  /** Abre o cierra la ventana flotante (debe llamarse desde un clic). */
+  async function pip() {
+    if (document.pictureInPictureElement) {
+      pipWanted = false;
+      await document.exitPictureInPicture().catch(() => {});
+      return false;
+    }
+    if (!hasVideo(audio)) return false;
+    pipWanted = true;
+    try { await audio.requestPictureInPicture(); return true; } catch { pipWanted = false; return false; }
+  }
+
   function setDJ(on, seconds) {
     dj.on = !!on;
     if (seconds) dj.seconds = Math.max(2, Math.min(15, +seconds || 8));
@@ -335,6 +365,8 @@
       ambient,
       shuffle,
       dj: dj.on,
+      video: mode === 'file' && hasVideo(audio) ? audio : null,
+      pip: !!document.pictureInPictureElement,
       mixing: !!mix,
       hasTracks: tracks.length > 0,
       url: t ? t.url : null,
@@ -358,7 +390,7 @@
   function emitTime() { const i = info(); listeners.forEach((f) => f(i, 'time')); }
 
   global.Player = {
-    AMBIENTS, play, pause, toggle, next: () => next(), prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, setDJ, seek, info,
+    AMBIENTS, play, pause, toggle, next: () => next(), prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, setDJ, seek, info, pip,
     onChange: (f) => listeners.push(f),
     get volume() { return volume; },
   };

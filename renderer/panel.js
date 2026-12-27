@@ -421,7 +421,12 @@ function renderPlayer(i) {
   const icon = i.mode === 'ambient' ? Player.AMBIENTS[i.ambient].icon : '🎧';
   $('#pTitle').textContent = i.title || 'Nada sonando';
   $('#pSub').textContent = i.sub || 'Elige un sonido o agrega tu música';
-  $('#pArt').textContent = icon;
+  // Si suena un video, se ve en miniatura en lugar del 🎧
+  const art = $('#pArt');
+  if (i.video && !i.pip) { if (i.video.parentNode !== art) art.replaceChildren(i.video); art.classList.add('vid'); art.title = 'Clic para la ventana flotante'; }
+  else { art.classList.remove('vid'); art.title = ''; art.textContent = i.video && i.pip ? '📺' : icon; }
+  $('#pPip').hidden = !i.video;
+  $('#pPip').classList.toggle('on', !!i.pip);
   $('.player').classList.toggle('playing', i.playing);
   $('#miniPlayer').classList.toggle('playing', i.playing);
   $('#mpTitle').textContent = i.title || 'Pon música para concentrarte';
@@ -454,6 +459,8 @@ $('#mpPlay').addEventListener('click', () => Player.toggle());
 $('#pNext').addEventListener('click', () => Player.next());
 $('#mpNext').addEventListener('click', () => Player.next());
 $('#pPrev').addEventListener('click', () => Player.prev());
+$('#pPip').addEventListener('click', () => Player.pip());
+$('#pArt').addEventListener('click', () => { if (Player.info().video) Player.pip(); });
 $('#pShuffle').addEventListener('click', () => Player.setShuffle(!Player.info().shuffle));
 $('#pDJ').addEventListener('click', () => aivot.invoke('command', Player.info().dj ? 'quita el modo dj' : 'modo dj').then(reply));
 $('#setDJ').addEventListener('change', (e) => aivot.invoke('settings:set', 'djMode', e.target.checked));
