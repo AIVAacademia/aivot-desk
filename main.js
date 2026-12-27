@@ -118,12 +118,13 @@ function placePanel() {
 }
 
 function showPanel(tab) {
+  if (quitting || !alive(panel) || !alive(mascot)) return;
   if (!mascot.isVisible()) placePanelCenter();
   else placePanel();
   panel.show();
   panel.focus();
   sendState();
-  if (tab) panel.webContents.send('goto', tab);
+  if (tab) toPanel('goto', tab);
 }
 
 function placePanelCenter() {
@@ -204,12 +205,19 @@ function organizeDir() {
   return store.data.settings.organizeDir || app.getPath('desktop');
 }
 
+let quitting = false;
+const loops = []; // relojes que se detienen al cerrar AIVOT
+const every = (fn, ms) => { const id = setInterval(() => { if (!quitting) try { fn(); } catch (err) { console.error(err); } }, ms); loops.push(id); return id; };
+const alive = (w) => !!w && !w.isDestroyed() && !w.webContents.isDestroyed();
+function toPanel(ch, data) { if (!quitting && alive(panel)) panel.webContents.send(ch, data); }
+
 function broadcast(ch, data) {
-  for (const w of [mascot, panel]) if (w && !w.isDestroyed()) w.webContents.send(ch, data);
+  if (quitting) return;
+  for (const w of [mascot, panel]) if (alive(w)) w.webContents.send(ch, data);
 }
 
 function player(cmd, arg) {
-  if (panel && !panel.isDestroyed()) panel.webContents.send('player', { cmd, arg });
+  toPanel('player', { cmd, arg });
 }
 
 function sendState() {
@@ -695,7 +703,7 @@ function downloadVoice() {
       hash.update(value);
       got += value.length;
       if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
-      if (Date.now() - lastSent > 200 && panel) { lastSent = Date.now(); panel.webContents.send('voice', { cmd: 'progress', got, total }); }
+      if (Date.now() - lastSent > 200) { lastSent = Date.now(); toPanel('voice', { cmd: 'progress', got, total }); }
     }
     await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
     if (hash.digest('hex') !== VOICE.sha256) { fs.rmSync(tmp, { force: true }); throw new Error('el archivo llegó dañado, inténtalo de nuevo'); }
@@ -718,17 +726,17 @@ async function micAllowed() {
 async function voiceStart(from) {
   if (!voiceReady() || !store.data.settings.voice) {
     showPanel('ajustes');
-    panel.webContents.send('voice', { cmd: 'setup' });
+    toPanel('voice', { cmd: 'setup' });
     return false;
   }
   if (!(await micAllowed())) {
     showPanel();
-    panel.webContents.send('voice', { cmd: 'denied' });
+    toPanel('voice', { cmd: 'denied' });
     return false;
   }
   listening = true;
   broadcast('tick', tickData());
-  panel.webContents.send('voice', { cmd: 'start', from });
+  toPanel('voice', { cmd: 'start', from });
   return true;
 }
 
@@ -736,7 +744,7 @@ function voiceStop() {
   if (!listening) return;
   listening = false;
   broadcast('tick', tickData());
-  panel.webContents.send('voice', { cmd: 'stop' });
+  toPanel('voice', { cmd: 'stop' });
 }
 
 function setupVoice() {
@@ -1012,31 +1020,31 @@ app.whenReady().then(() => {
   const startDir = organizeArg(process.argv);
   if (startDir) panel.webContents.once('did-finish-load', () => openOrganizer(startDir));
   // Primera vez: AIVOT se presenta
-  else if (!store.data.settings.onboarded) mascot.webContents.once('did-finish-load', () => setTimeout(() => showPanel(), 1200));
+  else if (!store.data.settings.onboarded) mascot.webContents.once('did-finish-load', () => setTimeout(() => showPanel(), 1200)); // showPanel ya ignora si AIVOT se está cerrando
 
   globalShortcut.register('CommandOrControl+Shift+M', () => player('toggle'));
   globalShortcut.register('CommandOrControl+Shift+N', () => openNote());
   globalShortcut.register('CommandOrControl+Shift+A', () => {
     if (panel.isVisible()) panel.hide();
     else showPanel();
-    if (panel.isVisible()) panel.webContents.send('goto', 'focus-input');
+    if (panel.isVisible()) toPanel('goto', 'focus-input');
   });
 
   setupUpdates();
 
   // Reloj principal: 4 veces por segundo
-  setInterval(() => {
+  every(() => {
     if (timer.mode !== 'idle' && !timer.paused && Date.now() >= timer.endsAt) timerDone();
     broadcast('tick', tickData());
   }, 250);
-  setInterval(checkReminders, 5000);
-  setInterval(checkTips, TIPS_NOW ? 2000 : 30000);
+  every(checkReminders, 5000);
+  every(checkTips, TIPS_NOW ? 2000 : 30000);
   checkReminders();
 
   // Los ojos siguen al cursor
   let last = '';
-  setInterval(() => {
-    if (!mascot.isVisible()) return;
+  every(() => {
+    if (!alive(mascot) || !mascot.isVisible()) return;
     const p = screen.getCursorScreenPoint();
     const b = mascot.getBounds();
     const data = { dx: p.x - (b.x + b.width / 2), dy: p.y - (b.y + 80) };
@@ -1058,8 +1066,13 @@ function setupUpdates() {
   autoUpdater.on('error', () => { /* sin internet o sin versiones nuevas: no molestamos */ });
   const check = () => autoUpdater.checkForUpdates().catch(() => {});
   setTimeout(check, 15000);
-  setInterval(check, 6 * 3600000);
+  every(check, 6 * 3600000);
 }
+
+app.on('before-quit', () => {
+  quitting = true;
+  loops.forEach(clearInterval);
+});
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
