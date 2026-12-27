@@ -22,7 +22,9 @@ function fmt(ms) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-aivot.on('tick', ({ timer, expr }) => {
+let tipPending = false;
+aivot.on('tick', ({ timer, expr, tip }) => {
+  tipPending = !!tip;
   bot.setExpr(expr);
   swingAmp = expr === 'sleep' ? 1.5 : expr === 'focus' ? 2 : 4;
   swingSpeed = expr === 'sleep' ? 0.5 : 1;
@@ -95,7 +97,7 @@ hit.addEventListener('pointerup', () => {
   if (talking) { talking = false; down = null; aivot.invoke('voice:stop'); return; }
   if (held) { down = null; return; }
   if (moved) aivot.invoke('mascot:dragEnd');
-  else aivot.invoke('panel:toggle');
+  else aivot.invoke(tipPending ? 'tip:show' : 'panel:toggle');
   down = null;
 });
 hit.addEventListener('pointercancel', () => {

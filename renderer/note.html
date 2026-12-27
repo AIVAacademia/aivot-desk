@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Nota rápida</title>
+<style>
+  :root { --bg: #0F1D3A; --line: #23396B; --text: #EAF2FF; --muted: #93A6CB; --cyan: #5CE1FF; --note: #FFD84D; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", -apple-system, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; border: 1px solid var(--line); box-sizing: border-box; border-top: 4px solid var(--note); }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 6px 12px; -webkit-app-region: drag; user-select: none; }
+  header b { flex: 1; font-size: 13px; }
+  header small { color: var(--muted); font-size: 11px; }
+  button { -webkit-app-region: no-drag; background: transparent; border: 0; color: var(--muted); cursor: pointer; border-radius: 8px; width: 28px; height: 26px; font-size: 14px; }
+  button:hover { background: #1A2B52; color: var(--text); }
+  textarea { flex: 1; margin: 0 10px; resize: none; background: #0A1430; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; outline: none; }
+  textarea:focus { border-color: var(--cyan); }
+  footer { display: flex; align-items: center; gap: 8px; padding: 8px 10px 10px; color: var(--muted); font-size: 11px; }
+  footer span { flex: 1; }
+  .save { width: auto; height: auto; padding: 7px 14px; background: #1C5FC4; color: #fff; font-weight: 700; font-size: 13px; border-radius: 10px; }
+  .save:hover { background: #2a6fd8; color: #fff; }
+  kbd { font: 10px ui-monospace, monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+</style>
+</head>
+<body>
+  <header><b>📝 Nota rápida</b><small id="state"></small><button id="big" title="Más grande" aria-label="Más grande">⤢</button><button id="close" title="Guardar y cerrar (Esc)" aria-label="Guardar y cerrar">✕</button></header>
+  <textarea id="txt" maxlength="5000" placeholder="Escribe lo que no quieres olvidar…&#10;&#10;Si mencionas una fecha o algo por hacer, AIVOT te sugerirá un aviso o una tarea." autofocus></textarea>
+  <footer><span><kbd id="kmod">Ctrl</kbd>+<kbd>Enter</kbd> guarda · <kbd>Esc</kbd> cierra</span><button class="save" id="save">Guardar</button></footer>
+<script src="note.js"></script>
+</body>
+</html>

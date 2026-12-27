@@ -31,7 +31,7 @@ button, input { font: inherit; color: inherit; }
 
 /* Pestañas */
 .tabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); }
-.tabs button { background: none; border: 0; padding: 9px 7px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; font-weight: 600; font-size: 13px; }
+.tabs button { background: none; border: 0; padding: 9px 5px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; font-weight: 600; font-size: 13px; }
 .tabs button:hover { color: var(--text); }
 .tabs button.on { color: var(--text); border-color: var(--cyan); }
 .count { background: var(--blue); color: #fff; border-radius: 99px; padding: 0 6px; font-size: 11px; margin-left: 2px; }
@@ -241,3 +241,25 @@ a.web:hover { text-decoration: underline; }
 #micBtn.rec { background: #E5484D; color: #fff; animation: recpulse 1.2s ease-in-out infinite; }
 @keyframes recpulse { 50% { box-shadow: 0 0 0 6px rgba(229, 72, 77, .25); } }
 [hidden] { display: none !important; }
+
+.tip { border-color: #8a7420; background: linear-gradient(160deg, #2a2610, var(--card) 60%); }
+.tip-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.tip-head span { font-size: 18px; filter: drop-shadow(0 0 6px #FFD84D); }
+.tip p { margin: 6px 0 10px; line-height: 1.45; }
+.notes-add textarea { flex: 1; resize: vertical; min-height: 40px; max-height: 160px; background: var(--bg); color: inherit; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; outline: none; }
+.notes-add { align-items: flex-start; }
+.search { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+.list.notes li { align-items: flex-start; border-left: 3px solid #FFD84D55; }
+.list.notes li.pinned { border-left-color: #FFD84D; }
+.list.notes li .txt { white-space: pre-wrap; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.list.notes li .acts { display: flex; gap: 2px; flex: none; }
+.list.notes li .acts .icon { width: 26px; height: 26px; font-size: 13px; opacity: .55; }
+.list.notes li:hover .acts .icon, .list.notes li.pinned .acts .pin { opacity: 1; }
+#noteBtn { margin-left: auto; margin-right: 2px; }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs button { white-space: nowrap; flex: none; font-size: 12.5px; }
+.tabs .count { margin-left: 2px; }
+.tabs { gap: 0; padding: 0 6px; }
+.tabs button { padding: 9px 4px; }
+.tabs .count { padding: 0 5px; font-size: 10.5px; }

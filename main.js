@@ -10,6 +10,7 @@ const Store = require('./src/store');
 const organizer = require('./src/organizer');
 const folderIcons = require('./src/folder-icons');
 const apps = require('./src/apps');
+const suggest = require('./src/suggest');
 const { parseCommand } = require('./src/parser');
 const { wordsToNumbers, dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
 const h12 = () => store.data.settings.clockFormat !== '24';
@@ -30,6 +31,8 @@ const DEFAULTS = {
   focusLog: {},
   undo: [],
   playlist: [],
+  notes: [],
+  tipLog: {},
   settings: {
     musicWithFocus: false,
     musicVolume: 0.6,
@@ -42,6 +45,7 @@ const DEFAULTS = {
     notchClock: true,
     clockFormat: '12',
     voice: false,
+    tips: 'normal',
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -59,6 +63,8 @@ const timer = { mode: 'idle', duration: 0, endsAt: 0, remaining: 0, paused: fals
 let flash = null;
 let music = { playing: false, title: '' };
 let listening = false;
+let tip = null; // sugerencia pendiente de AIVOT
+let noteWin = null;
 const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'flac', 'webm'];
 
 /* ---------- Ventanas ---------- */
@@ -130,6 +136,7 @@ function togglePanel() {
 function expr() {
   const now = Date.now();
   if (listening) return 'listen';
+  if (tip && !(flash && flash.until > now) && timer.mode === 'idle') return 'idea';
   if (flash && flash.until > now) return flash.expr;
   if (timer.mode === 'focus') return timer.paused ? 'normal' : 'focus';
   if (timer.mode === 'break') return 'happy';
@@ -146,7 +153,7 @@ function setFlash(e, ms) {
 }
 
 function tickData() {
-  return { timer: { ...timer }, expr: expr(), now: Date.now() };
+  return { timer: { ...timer }, expr: expr(), now: Date.now(), tip: !!tip };
 }
 
 function stateData() {
@@ -173,6 +180,8 @@ function stateData() {
     platform: process.platform,
     version: app.getVersion(),
     icons: folderIcons.ICONS.map((i) => ({ id: i.id, name: i.name })),
+    notes: notesSorted(),
+    tip: tip ? { id: tip.id, text: tip.text, label: tip.action.label } : null,
   };
 }
 
@@ -332,6 +341,7 @@ const HELP = [
   '«pon lluvia» · «pon música» · «siguiente canción» · «pausa la música»',
   '«foco de 50 con lluvia»',
   '«abre spotify y word» · «abre youtube» · «abre mis descargas»',
+  '«nota: comprar tinta» · «nota rápida» (o Ctrl/⌘ + Shift + N)',
 ];
 
 // Único enlace externo que abre la app
@@ -481,6 +491,13 @@ function runCommand(text, voice = false) {
     }
     case 'open':
       return openApps(c.names);
+    case 'note':
+      addNote(c.text);
+      setFlash('happy', 1500);
+      return { ok: true, message: `Guardé tu nota: «${c.text.length > 60 ? c.text.slice(0, 59) + '…' : c.text}» 📝`, tab: 'notas' };
+    case 'noteOpen':
+      openNote();
+      return { ok: true, message: 'Escribe tu nota 📝' };
     case 'organize':
       if (c.target) setOrganizeDir(app.getPath(c.target));
       return { ok: true, message: `Mira lo que puedo ordenar en «${path.basename(organizeDir())}». No borro nada y puedes deshacer.`, tab: 'ordenar', action: 'preview' };
@@ -497,6 +514,144 @@ async function openApps(names) {
   if (opened.length) parts.push(`Abriendo ${list(opened.map((t) => t.kind === 'site' ? `${t.name} en el navegador` : t.name))} 🚀`);
   if (missing.length) parts.push(`No encontré ${list(missing.map((m) => `«${m}»`))} en tu computadora. Prueba con el nombre tal como aparece en tu lista de aplicaciones.`);
   return { ok: opened.length > 0, message: parts.join(' ') };
+}
+
+/* ---------- Notas rápidas ---------- */
+const NOTE_W = 340;
+const NOTE_H = 260;
+function notesSorted() {
+  return store.data.notes.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at);
+}
+function addNote(text) {
+  const t = String(text || '').trim().slice(0, 5000);
+  if (!t) return null;
+  const n = { id: uid(), text: t, at: Date.now(), pinned: false };
+  store.data.notes.unshift(n);
+  changed();
+  return n;
+}
+function updateNote(id, text) {
+  const n = store.data.notes.find((x) => x.id === id);
+  const t = String(text || '').trim().slice(0, 5000);
+  if (!n) return addNote(t);
+  if (!t) return deleteNote(id);
+  if (n.text !== t) { n.text = t; n.edited = Date.now(); changed(); }
+  return n;
+}
+function deleteNote(id) {
+  store.data.notes = store.data.notes.filter((x) => x.id !== id);
+  changed();
+  return null;
+}
+function noteToTask(id) {
+  const n = store.data.notes.find((x) => x.id === id);
+  if (!n) return false;
+  store.data.tasks.unshift({ id: uid(), text: capitalize(n.text.split('\n')[0].slice(0, 200)), done: false, at: Date.now() });
+  store.data.notes = store.data.notes.filter((x) => x.id !== id);
+  changed();
+  return true;
+}
+
+/** Ventanita para escribir una nota (nueva, o una existente para editarla). */
+function openNote(id) {
+  const note = id ? store.data.notes.find((x) => x.id === id) : null;
+  const send = () => noteWin.webContents.send('note', note ? { id: note.id, text: note.text } : { id: null, text: '' });
+  if (noteWin && !noteWin.isDestroyed()) {
+    send();
+    noteWin.show();
+    noteWin.focus();
+    return;
+  }
+  const anchor = mascot && mascot.isVisible() ? mascot.getBounds() : null;
+  const wa = screen.getDisplayMatching(anchor || screen.getCursorScreenPoint()).workArea || screen.getPrimaryDisplay().workArea;
+  let x = anchor ? Math.round(anchor.x + anchor.width / 2 - NOTE_W / 2) : Math.round(wa.x + wa.width / 2 - NOTE_W / 2);
+  let y = anchor ? anchor.y + anchor.height - 6 : wa.y + 80;
+  x = Math.min(Math.max(x, wa.x + 8), wa.x + wa.width - NOTE_W - 8);
+  if (y + NOTE_H > wa.y + wa.height) y = wa.y + 80;
+  noteWin = new BrowserWindow({
+    width: NOTE_W, height: NOTE_H, x, y, show: false, frame: false, resizable: false,
+    alwaysOnTop: true, skipTaskbar: true, fullscreenable: false, backgroundColor: '#0F1D3A', title: 'Nota rápida',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  noteWin.loadFile(path.join(__dirname, 'renderer', 'note.html'));
+  noteWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  noteWin.once('ready-to-show', () => { send(); noteWin.show(); noteWin.focus(); });
+  noteWin.on('closed', () => { noteWin = null; });
+}
+
+/* ---------- Sugerencias ---------- */
+const TIP_EVERY = { pocas: 90, normal: 45 };
+let activeMs = 0;
+// La primera llega a los ~15 min de usarlo. AIVOT_TIPS_NOW=1 (solo para pruebas) la trae enseguida.
+const TIPS_NOW = process.env.AIVOT_TIPS_NOW === '1';
+let lastTipAt = TIPS_NOW ? 0 : Date.now() - 30 * 60000;
+let lastTipKind = null;
+let lastActivityCheck = Date.now();
+
+function trackActivity() {
+  const now = Date.now();
+  const step = now - lastActivityCheck;
+  lastActivityCheck = now;
+  let idle = 0;
+  try { idle = powerMonitor.getSystemIdleTime(); } catch { /* sin soporte */ }
+  if (idle >= 300 || timer.mode === 'break') activeMs = 0; // ya descansó
+  else if (idle < 120) activeMs += step;
+  return idle;
+}
+
+function checkTips() {
+  const idle = trackActivity();
+  const now = Date.now();
+  if (tip && now - tip.shownAt > 30 * 60000) clearTip(); // nadie la vio: se va sola
+  const every = TIP_EVERY[store.data.settings.tips];
+  if (!every || tip || timer.mode === 'focus' || idle >= 120 || listening) return;
+  if (now - lastTipAt < every * 60000) return;
+  const s = suggest.nextSuggestion(store.data, { now, timerMode: timer.mode, activeMin: Math.round(activeMs / 60000), lastKind: lastTipKind, h12: h12() });
+  if (!s) return;
+  tip = { ...s, shownAt: now };
+  lastTipAt = now;
+  lastTipKind = s.kind;
+  sendState();
+  broadcast('tick', tickData());
+}
+
+function clearTip() {
+  tip = null;
+  sendState();
+  broadcast('tick', tickData());
+}
+
+function tipAct() {
+  if (!tip) return { ok: false, message: 'Esa sugerencia ya no está.' };
+  const a = tip.action;
+  store.data.tipLog[tip.id] = Date.now() + 30 * 86400000;
+  let r = { ok: true, message: '¡Hecho! 👍' };
+  if (a.type === 'break') { startTimer('break', a.minutes); activeMs = 0; r = { ok: true, message: 'Pausa de 5 minutos. Estira, toma agua y descansa la vista ☕', tab: 'hoy' }; }
+  else if (a.type === 'focus') { startTimer('focus', a.minutes); r = { ok: true, message: `¡A concentrarse! Foco de ${a.minutes} min.`, tab: 'hoy' }; }
+  else if (a.type === 'reminder') {
+    store.data.reminders.push({ id: uid(), text: a.text, at: a.at, repeat: null, done: false });
+    r = { ok: true, message: `Listo. Te recuerdo «${a.text}» ${formatWhen(a.at, new Date(), h12())}.`.replace('..', '.'), tab: 'avisos' };
+  } else if (a.type === 'noteToTask') { noteToTask(a.noteId); r = { ok: true, message: 'La pasé a tus tareas ✅', tab: 'tareas' }; }
+  else if (a.type === 'habitInc') {
+    const h = store.data.habits.find((x) => x.id === a.habitId);
+    if (h) { incHabit(h, 1); r = { ok: true, message: `${h.name}: ${h.log[dayKey()]}/${h.goal} hoy 💧`, tab: 'habitos' }; }
+  } else if (a.type === 'goto') r = { ok: true, message: '', tab: a.tab };
+  tip = null;
+  setFlash('happy', 2000);
+  changed();
+  return r;
+}
+
+function tipLater() {
+  if (!tip) return;
+  store.data.tipLog[tip.id] = Date.now() + 86400000;
+  if (tip.kind === 'break') activeMs = Math.min(activeMs, 30 * 60000); // vuelve a ofrecerla en un rato
+  // limpiamos registros viejos para que el archivo no crezca
+  const now = Date.now();
+  for (const [k, until] of Object.entries(store.data.tipLog)) if (until < now) delete store.data.tipLog[k];
+  tip = null;
+  changed();
+  broadcast('tick', tickData());
 }
 
 /* ---------- Voz (sin internet, con Vosk) ---------- */
@@ -576,9 +731,10 @@ function setupVoice() {
   protocol.handle('aivot-model', () => (voiceReady() ? net.fetch(pathToFileURL(voiceFile()).toString()) : new Response('', { status: 404 })));
   const ours = (wc) => wc && panel && !panel.isDestroyed() && wc.id === panel.webContents.id;
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, details) => {
+    if (perm === 'clipboard-sanitized-write') return cb(true);
     cb(perm === 'media' && ours(wc) && !(details.mediaTypes || []).includes('video'));
   });
-  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media' && ours(wc));
+  session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'clipboard-sanitized-write' || (perm === 'media' && ours(wc)));
 }
 
 /* ---------- IPC ---------- */
@@ -587,6 +743,18 @@ function handlers() {
   const h = (ch, fn) => ipcMain.handle(ch, (_e, ...a) => fn(...a));
   h('state', () => stateData());
   h('command', (text, opts) => { const t = String(text || '').slice(0, 500); return runCommand(t, !!(opts && opts.voice)); });
+
+  h('note:add', (text) => { const n = addNote(text); return n && n.id; });
+  h('note:update', (id, text) => { const n = updateNote(id, text); return n && n.id; });
+  h('note:delete', (id) => { deleteNote(id); });
+  h('note:pin', (id) => { const n = store.data.notes.find((x) => x.id === id); if (n) { n.pinned = !n.pinned; changed(); } });
+  h('note:toTask', (id) => noteToTask(id));
+  h('note:open', (id) => openNote(typeof id === 'string' ? id : null));
+  h('note:close', () => { if (noteWin && !noteWin.isDestroyed()) noteWin.close(); });
+  h('note:size', (big) => { if (noteWin && !noteWin.isDestroyed()) noteWin.setSize(NOTE_W, big ? 420 : NOTE_H); });
+  h('tip:act', tipAct);
+  h('tip:later', tipLater);
+  h('tip:show', () => showPanel('hoy'));
 
   h('voice:status', () => ({ ready: voiceReady(), on: !!store.data.settings.voice, downloading: !!voiceDownload }));
   h('voice:download', async () => {
@@ -663,7 +831,9 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice', 'tips'].includes(key)) return;
+    if (key === 'tips' && !['off', 'pocas', 'normal'].includes(value)) return;
+    if (key === 'tips' && value === 'off' && tip) tip = null;
     if (key === 'voice' && value && !voiceReady()) return;
     if (key === 'clockFormat' && value !== '12' && value !== '24') return;
     store.data.settings[key] = value;
@@ -769,6 +939,7 @@ function resetMascot() {
 function mascotMenu() {
   return Menu.buildFromTemplate([
     { label: 'Abrir panel', click: () => showPanel() },
+    { label: '📝 Nota rápida', accelerator: 'CommandOrControl+Shift+N', click: () => openNote() },
     { label: 'Foco de 25 min', click: () => startTimer('focus', 25) },
     { label: music.playing ? '⏸ Pausar música' : '▶ Poner música', click: () => player(music.playing ? 'pause' : 'play') },
     { label: 'Ordenar escritorio…', click: () => showPanel('ordenar') },
@@ -831,6 +1002,7 @@ app.whenReady().then(() => {
   else if (!store.data.settings.onboarded) mascot.webContents.once('did-finish-load', () => setTimeout(() => showPanel(), 1200));
 
   globalShortcut.register('CommandOrControl+Shift+M', () => player('toggle'));
+  globalShortcut.register('CommandOrControl+Shift+N', () => openNote());
   globalShortcut.register('CommandOrControl+Shift+A', () => {
     if (panel.isVisible()) panel.hide();
     else showPanel();
@@ -845,6 +1017,7 @@ app.whenReady().then(() => {
     broadcast('tick', tickData());
   }, 250);
   setInterval(checkReminders, 5000);
+  setInterval(checkTips, TIPS_NOW ? 2000 : 30000);
   checkReminders();
 
   // Los ojos siguen al cursor

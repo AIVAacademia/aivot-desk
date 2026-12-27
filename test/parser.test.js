@@ -129,3 +129,10 @@ test('horas en formato de 12 horas y abrir apps', () => {
   assert.deepStrictEqual(parseCommand('Abre Google Chrome, Excel y la calculadora', now), { type: 'open', names: ['Google Chrome', 'Excel', 'calculadora'] });
   assert.deepStrictEqual(parseCommand('oye aivot, abre whatsapp por favor', now).names, ['whatsapp']);
 });
+
+test('notas rápidas', () => {
+  assert.deepStrictEqual(parseCommand('nota: comprar pan y leche'), { type: 'note', text: 'Comprar pan y leche' });
+  assert.deepStrictEqual(parseCommand('idea: hacer un short de AIVOT'), { type: 'note', text: 'Hacer un short de AIVOT' });
+  assert.strictEqual(parseCommand('nota rápida').type, 'noteOpen');
+  assert.strictEqual(parseCommand('anota comprar pan').type, 'task');
+});

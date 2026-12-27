@@ -32,6 +32,50 @@ aivot.on('goto', (t) => {
   if (t === 'ordenar') preview();
 });
 $('#hideBtn').addEventListener('click', () => aivot.invoke('panel:hide'));
+$('#noteBtn').addEventListener('click', () => aivot.invoke('note:open'));
+
+/* ---------- Notas ---------- */
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'recién';
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `hace ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'ayer' : `hace ${d} días`;
+};
+function renderNotes() {
+  if (!S) return;
+  const q = $('#noteSearch').value.trim().toLowerCase();
+  $('#noteSearch').hidden = S.notes.length < 6 && !q;
+  const list = q ? S.notes.filter((n) => n.text.toLowerCase().includes(q)) : S.notes;
+  $('#noteList').replaceChildren(...(list.length ? list.map((n) => el('li', { class: n.pinned ? 'pinned' : '' },
+    el('div', { class: 'txt', title: 'Clic para editar', onclick: () => aivot.invoke('note:open', n.id) }, n.text, el('small', {}, (n.pinned ? '📌 ' : '') + ago(n.edited || n.at))),
+    el('div', { class: 'acts' },
+      el('button', { class: 'icon pin', title: n.pinned ? 'Desfijar' : 'Fijar arriba', 'aria-label': 'Fijar', onclick: () => aivot.invoke('note:pin', n.id) }, '📌'),
+      el('button', { class: 'icon', title: 'Pasar a tareas', 'aria-label': 'Pasar a tareas', onclick: async () => { if (await aivot.invoke('note:toTask', n.id)) reply({ ok: true, message: 'La pasé a tus tareas ✅' }); } }, '✅'),
+      el('button', { class: 'icon', title: 'Copiar', 'aria-label': 'Copiar', onclick: () => { navigator.clipboard.writeText(n.text); reply({ ok: true, message: 'Nota copiada 📋' }); } }, '📋'),
+      el('button', { class: 'icon', title: 'Borrar nota', 'aria-label': 'Borrar nota', onclick: () => { if (confirm('¿Borrar esta nota?')) aivot.invoke('note:delete', n.id); } }, '🗑')),
+  )) : [el('li', { class: 'empty' }, q ? 'Ninguna nota tiene eso.' : 'Aquí van tus notas rápidas. Escribe arriba, toca 📝, pulsa Ctrl+Shift+N o dime «nota: …».')]));
+}
+$('#noteSearch').addEventListener('input', renderNotes);
+$('#noteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = $('#noteIn').value.trim();
+  if (!v) return;
+  await aivot.invoke('note:add', v);
+  $('#noteIn').value = '';
+});
+$('#noteIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('#noteForm').requestSubmit(); } });
+
+/* ---------- Sugerencias ---------- */
+$('#tipAct').addEventListener('click', async () => {
+  const r = await aivot.invoke('tip:act');
+  if (r.message) reply(r);
+  if (r.tab) go(r.tab);
+});
+$('#tipLater').addEventListener('click', () => { aivot.invoke('tip:later'); reply({ ok: true, message: 'Va, no te lo vuelvo a sugerir hoy.' }); });
+$('#setTips').addEventListener('change', (e) => aivot.invoke('settings:set', 'tips', e.target.value));
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') aivot.invoke('panel:hide'); });
 
 /* ---------- Temporizador ---------- */
@@ -82,7 +126,7 @@ function renderTimer(t) {
 
 const STATUS = {
   normal: 'Todo listo', focus: 'Concentrado contigo', happy: '¡Bien!', sleep: 'Zzz… durmiendo una siesta',
-  alert: '¡Ey! Tengo un aviso', celebrate: '¡Lo lograste! 🎉', listen: 'Te escucho…', music: 'Escuchando contigo 🎧',
+  alert: '¡Ey! Tengo un aviso', celebrate: '¡Lo lograste! 🎉', listen: 'Te escucho…', idea: '💡 Tengo una idea para ti', music: 'Escuchando contigo 🎧',
 };
 aivot.on('tick', ({ timer, expr }) => {
   mini.setExpr(expr);
@@ -100,6 +144,11 @@ function render(s) {
   const pending = s.tasks.filter((t) => !t.done);
   $('#cTasks').textContent = pending.length || '';
   $('#cRem').textContent = s.reminders.length || '';
+  $('#cNotes').textContent = s.notes.length || '';
+  renderNotes();
+  // Sugerencia de AIVOT
+  $('#tipCard').hidden = !s.tip;
+  if (s.tip) { $('#tipText').textContent = s.tip.text; $('#tipAct').textContent = s.tip.label; }
 
   // Hoy
   $('#sFocus').textContent = `${s.focus.today} min`;
@@ -165,6 +214,7 @@ function render(s) {
   $('#setMusicFocus2').checked = !!s.settings.musicWithFocus;
   $('#setClock').checked = !!s.settings.notchClock;
   $('#setClockFmt').value = s.settings.clockFormat === '24' ? '24' : '12';
+  $('#setTips').value = s.settings.tips || 'normal';
 
   // Ordenar
   $('#orgDir').textContent = s.settings.organizeDir;

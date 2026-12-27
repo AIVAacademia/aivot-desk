@@ -12,12 +12,14 @@
     <div class="me"><div id="miniBot" class="mini"></div>
       <div><b>AIVOT</b><small id="status">Todo listo</small></div>
     </div>
+    <button class="icon" id="noteBtn" title="Nota rápida (Ctrl+Shift+N)" aria-label="Nota rápida">📝</button>
     <button class="icon" id="hideBtn" title="Ocultar panel (Ctrl+Shift+A)" aria-label="Ocultar panel">✕</button>
   </header>
 
   <nav class="tabs" role="tablist">
     <button data-tab="hoy" class="on">Hoy</button>
     <button data-tab="tareas">Tareas <span class="count" id="cTasks"></span></button>
+    <button data-tab="notas">Notas <span class="count" id="cNotes"></span></button>
     <button data-tab="avisos">Avisos <span class="count" id="cRem"></span></button>
     <button data-tab="habitos">Hábitos</button>
     <button data-tab="musica">Música</button>
@@ -28,6 +30,11 @@
   <main>
     <!-- HOY -->
     <section id="tab-hoy" class="tab on">
+      <div class="card tip" id="tipCard" hidden>
+        <div class="tip-head"><span>💡</span><b>Sugerencia de AIVOT</b></div>
+        <p id="tipText"></p>
+        <div class="row"><button class="btn primary small" id="tipAct"></button><button class="btn ghost small" id="tipLater">Ahora no</button></div>
+      </div>
       <div class="card timer">
         <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="prog" id="ring"/></svg>
           <div class="ringIn"><div id="tLabel" class="tlabel">¿Arrancamos?</div><div id="tTime" class="ttime">25:00</div></div>
@@ -68,6 +75,13 @@
       <form class="add" id="taskForm"><input id="taskIn" placeholder="Nueva tarea…" maxlength="200"><button class="btn primary">Agregar</button></form>
       <ul class="list" id="taskList"></ul>
       <button class="link" id="clearDone" hidden>Limpiar tareas hechas</button>
+    </section>
+
+    <!-- NOTAS -->
+    <section id="tab-notas" class="tab">
+      <form class="add notes-add" id="noteForm"><textarea id="noteIn" rows="2" maxlength="5000" placeholder="Escribe una nota… (Ctrl+Enter guarda)"></textarea><button class="btn primary">Guardar</button></form>
+      <input id="noteSearch" class="search" placeholder="🔎 Buscar en tus notas" hidden>
+      <ul class="list notes" id="noteList"></ul>
     </section>
 
     <!-- AVISOS -->
@@ -138,6 +152,7 @@
         <label><input type="checkbox" id="setMusicFocus2"> Música automática con el foco</label>
         <label><input type="checkbox" id="setClock"> Mostrar la hora arriba de AIVOT</label>
         <label>Formato de hora <select id="setClockFmt" class="sel"><option value="12">12 horas (3:30 p. m.)</option><option value="24">24 horas (15:30)</option></select></label>
+        <label>Sugerencias de AIVOT <select id="setTips" class="sel"><option value="normal">Normales (cada 45 min como máximo)</option><option value="pocas">Pocas (cada 90 min como máximo)</option><option value="off">Apagadas</option></select></label>
         <label>Meta diaria de foco <input type="number" id="setGoal" min="10" max="600" step="5" class="num"> min</label>
       </div>
       <div class="card" id="voiceCard">
@@ -149,7 +164,7 @@
       </div>
       <div class="card">
         <span class="k">Atajos</span>
-        <p class="hint"><kbd id="kMod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> abre el panel y te deja escribirle a AIVOT.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> pausa o sigue la música.<br>Arrastra a AIVOT para moverlo. <b>Mantenlo presionado para hablarle.</b> Clic derecho sobre él para más opciones.</p>
+        <p class="hint"><kbd id="kMod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> abre el panel y te deja escribirle a AIVOT.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> pausa o sigue la música.<br><kbd class="kmod">Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> abre una nota rápida.<br>Arrastra a AIVOT para moverlo. <b>Mantenlo presionado para hablarle.</b> Clic derecho sobre él para más opciones.</p>
         <div class="row"><button class="btn" id="toggleMascot">Ocultar/mostrar a AIVOT</button><button class="btn ghost" id="quitBtn">Salir</button></div>
       </div>
       <div class="card about">

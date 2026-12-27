@@ -7,7 +7,7 @@
  *   reminder { text, at, repeat }     | needTime { text }
  *   focus { minutes } | break { minutes } | stop | pause | resume
  *   task { text } | habitInc { name, amount } | habitNew { name, goal }
- *   organize { target } | open { names } | help | empty
+ *   organize { target } | open { names } | note { text } | noteOpen | help | empty
  *   musicPlay { ambient } | musicPause | musicNext | musicPrev
  */
 const { norm, capitalize, addDays } = require('./util');
@@ -170,6 +170,12 @@ function parseCommand(input, now = new Date()) {
     const target = { escritorio: 'desktop', descargas: 'downloads', documentos: 'documents' }[org[1]] || null;
     return { type: 'organize', target };
   }
+
+  // Notas rápidas: «nota: comprar pan», «nueva nota idea para el video», «nota rápida»
+  if (/^(?:(?:abre|abrir|crea|crear|nueva|haz|hacer)(?: una)? )?(?:nota|notas) ?(?:rapida)?[.!]?$/.test(n)) return { type: 'noteOpen' };
+  const NOTE_RE = /^(?:(?:nueva|una|crea(?:r)?(?: una)?|guarda(?:r)?(?: una)?|apunta(?:r)?(?: una)?|anota(?:r)?(?: una)?|escribe(?: una)?) )?(?:nota|idea)(?: rapida)?(?: que dice)?[:,]?\s+/;
+  const nm = NOTE_RE.exec(n);
+  if (nm && t.o.length > nm[0].length) return { type: 'note', text: t.o.slice(nm[0].length).trim().replace(/^./, (c) => c.toUpperCase()) };
 
   // Abrir aplicaciones, páginas o carpetas: «abre spotify y word»
   const OPEN_RE = /^(?:(?:por favor|porfa|oye|hola|aivot),? )*(?:abre|abri|abrir|abreme|abrime|inicia|ejecuta|lanza|pon(?:me)? en pantalla)\s+(?:(?:el|la|los|las|mi|mis) )?(?:(?:programa|programas|app|apps|aplicacion|aplicaciones|pagina) (?:de |del )?)?/;

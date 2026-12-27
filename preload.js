@@ -13,10 +13,12 @@ const INVOKE = new Set([
   'panel:toggle', 'panel:hide',
   'mascot:drag', 'mascot:dragEnd', 'mascot:ignore', 'mascot:menu', 'mascot:toggle',
   'onboard:done', 'open:web', 'icons:apply', 'icons:remove',
+  'note:add', 'note:update', 'note:delete', 'note:pin', 'note:toTask', 'note:open', 'note:close', 'note:size',
+  'tip:act', 'tip:later', 'tip:show',
   'voice:status', 'voice:download', 'voice:start', 'voice:stop', 'voice:end', 'voice:show',
   'app:quit',
 ]);
-const EVENTS = new Set(['tick', 'cursor', 'state', 'goto', 'player', 'voice']);
+const EVENTS = new Set(['tick', 'cursor', 'state', 'goto', 'player', 'voice', 'note']);
 
 contextBridge.exposeInMainWorld('aivot', {
   invoke: (channel, ...args) => {

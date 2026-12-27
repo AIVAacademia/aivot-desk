@@ -12,6 +12,7 @@
     celebrate: `<path d="M49 44 l2.6 5.6 6 .7 -4.5 4 1.3 6 -5.4-3 -5.4 3 1.3-6 -4.5-4 6-.7z"/><path d="M71 44 l2.6 5.6 6 .7 -4.5 4 1.3 6 -5.4-3 -5.4 3 1.3-6 -4.5-4 6-.7z"/>`,
     listen: `<rect x="43" y="45" width="12" height="17" rx="6"/><rect x="65" y="45" width="12" height="17" rx="6"/>`,
     music: `<path d="M43 56 Q49 47 55 56" class="ln"/><path d="M65 56 Q71 47 77 56" class="ln"/>`,
+    idea: `<rect x="45" y="40" width="12" height="18" rx="5"/><rect x="67" y="40" width="12" height="18" rx="5"/>`,
   };
 
   const EXTRA = {
@@ -20,6 +21,7 @@
     celebrate: `<circle cx="10" cy="20" r="3" fill="#FFC83D"/><circle cx="110" cy="28" r="3" fill="#5CE1FF"/><rect x="104" y="8" width="5" height="5" fill="#3DDC97" transform="rotate(20 106 10)"/><rect x="8" y="40" width="5" height="5" fill="#FF6FA5" transform="rotate(-20 10 42)"/>`,
     listen: `<path d="M100 40 q6 8 0 16 M106 34 q10 14 0 28" class="wave"/>`,
     music: `<text x="100" y="26" class="note">♪</text><text x="6" y="34" class="note small">♫</text>`,
+    idea: `<g class="bulb"><circle cx="106" cy="16" r="9"/><rect x="102" y="24" width="8" height="5" rx="1.5" class="base"/><path d="M106 2 v-3 M94 6 l-2-2 M118 6 l2-2" class="rays"/></g>`,
   };
 
   const STYLE = `
@@ -29,7 +31,8 @@
     .zz{fill:${C.eye};font:700 13px system-ui,sans-serif}.zz.small{font-size:9px}
     .bang{fill:#FFC83D;font:900 22px system-ui,sans-serif}
     .note{fill:${C.eye};font:700 16px system-ui,sans-serif}.note.small{font-size:12px}
-    .wave{fill:none;stroke:${C.eye};stroke-width:3;stroke-linecap:round}`;
+    .wave{fill:none;stroke:${C.eye};stroke-width:3;stroke-linecap:round}
+    .bulb circle{fill:#FFD84D;filter:drop-shadow(0 0 5px #FFD84D)}.bulb .base{fill:#C9D6EE}.bulb .rays{stroke:#FFD84D;stroke-width:2;stroke-linecap:round}`;
 
   /** Crea el SVG de AIVOT dentro de `el`. Devuelve un controlador. */
   function mount(el, opts = {}) {
@@ -74,7 +77,7 @@
       const e = blinking && (expr === 'normal' || expr === 'listen' || expr === 'focus') ? 'blink' : expr;
       eyes.innerHTML = EYES[e] || EYES.normal;
       extra.innerHTML = EXTRA[expr] || '';
-      const still = expr === 'sleep' || expr === 'happy' || expr === 'celebrate' || expr === 'music';
+      const still = expr === 'sleep' || expr === 'happy' || expr === 'celebrate' || expr === 'music' || expr === 'idea';
       eyes.setAttribute('transform', still ? '' : `translate(${gaze.x.toFixed(1)} ${gaze.y.toFixed(1)})`);
     }
 
@@ -88,7 +91,7 @@
       const d = Math.hypot(dx, dy) || 1;
       const k = Math.min(1, d / 400);
       gaze = { x: (dx / d) * 6 * k, y: (dy / d) * 4 * k };
-      if (expr !== 'sleep' && expr !== 'happy' && expr !== 'celebrate' && expr !== 'music') eyes.setAttribute('transform', `translate(${gaze.x.toFixed(1)} ${gaze.y.toFixed(1)})`);
+      if (expr !== 'sleep' && expr !== 'happy' && expr !== 'celebrate' && expr !== 'music' && expr !== 'idea') eyes.setAttribute('transform', `translate(${gaze.x.toFixed(1)} ${gaze.y.toFixed(1)})`);
     }
 
     let blinkTimer;
