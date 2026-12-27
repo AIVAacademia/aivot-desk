@@ -107,6 +107,7 @@
           <button class="pbtn sm" id="pPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
           <button class="pbtn big" id="pPlay" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" class="i-play"><path d="M7 4v16l13-8z"/></svg><svg viewBox="0 0 24 24" class="i-pause"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
           <button class="pbtn sm" id="pNext" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+          <button class="pbtn sm ghostb dj" id="pDJ" title="Modo DJ: mezcla una canción con la siguiente" aria-label="Modo DJ">DJ</button>
           <span class="vol" title="Volumen">🔈<input type="range" id="pVol" min="0" max="100" aria-label="Volumen"></span>
         </div>
       </div>
@@ -114,6 +115,12 @@
       <div class="ambients" id="ambients"></div>
       <div class="khead"><span class="k">Tu música</span><span><button class="btn small" id="addFiles">+ Canciones</button> <button class="btn small" id="addFolder">+ Carpeta</button></span></div>
       <ul class="list tracks" id="trackList"></ul>
+      <div class="card djcard" id="djCard">
+        <label class="opt"><input type="checkbox" id="setDJ"> 🎛 <b>Modo DJ</b>: mezclar cada canción con la siguiente</label>
+        <div class="row djrow"><span class="k">Transición</span>
+          <button class="chip" data-djs="4">Rápida · 4 s</button><button class="chip" data-djs="8">DJ · 8 s</button><button class="chip" data-djs="12">Larga · 12 s</button>
+        </div>
+      </div>
       <label class="opt"><input type="checkbox" id="setMusicFocus"> Poner música al empezar un foco y pausarla en el descanso</label>
     </section>
 

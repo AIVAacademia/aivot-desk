@@ -204,6 +204,10 @@ function render(s) {
   // Música
   if (!volumeSet) { volumeSet = true; Player.setVolume(s.settings.musicVolume ?? 0.6); $('#pVol').value = Math.round(Player.volume * 100); }
   Player.setTracks(s.playlist);
+  Player.setDJ(!!s.settings.djMode, s.settings.djSeconds || 8);
+  $('#setDJ').checked = !!s.settings.djMode;
+  $('#djCard').classList.toggle('off', !s.settings.djMode);
+  $$('[data-djs]').forEach((b) => b.classList.toggle('on', +b.dataset.djs === (s.settings.djSeconds || 8)));
   renderTracks();
   $('#setMusicFocus').checked = !!s.settings.musicWithFocus;
   $('#setFolderIcons').checked = s.settings.folderIcons !== false;
@@ -427,6 +431,8 @@ function renderPlayer(i) {
   $('#pPrev').disabled = $('#pNext').disabled = $('#mpNext').disabled = !i.hasTracks;
   $('#pSeek').disabled = !fileMode;
   $('#pShuffle').classList.toggle('on', i.shuffle);
+  $('#pDJ').classList.toggle('on', !!i.dj);
+  $('#pDJ').classList.toggle('mixing', !!i.mixing);
   $$('#ambients button').forEach((b) => b.classList.toggle('on', i.mode === 'ambient' && i.ambient === b.dataset.amb && i.playing));
   renderTime(i);
 }
@@ -449,6 +455,9 @@ $('#pNext').addEventListener('click', () => Player.next());
 $('#mpNext').addEventListener('click', () => Player.next());
 $('#pPrev').addEventListener('click', () => Player.prev());
 $('#pShuffle').addEventListener('click', () => Player.setShuffle(!Player.info().shuffle));
+$('#pDJ').addEventListener('click', () => aivot.invoke('command', Player.info().dj ? 'quita el modo dj' : 'modo dj').then(reply));
+$('#setDJ').addEventListener('change', (e) => aivot.invoke('settings:set', 'djMode', e.target.checked));
+$$('[data-djs]').forEach((b) => b.addEventListener('click', () => aivot.invoke('settings:set', 'djSeconds', +b.dataset.djs)));
 $('#pSeek').addEventListener('input', () => { seeking = true; });
 $('#pSeek').addEventListener('change', (e) => { seeking = false; Player.seek(e.target.value / 1000); });
 let volTimer;

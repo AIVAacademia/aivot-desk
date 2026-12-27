@@ -263,3 +263,13 @@ a.web:hover { text-decoration: underline; }
 .tabs { gap: 0; padding: 0 6px; }
 .tabs button { padding: 9px 4px; }
 .tabs .count { padding: 0 5px; font-size: 10.5px; }
+
+.pbtn.dj { width: auto; padding: 0 8px; font: 800 11px system-ui, sans-serif; letter-spacing: .5px; }
+.pbtn.dj.on { color: #FFD84D; border-color: #FFD84D; box-shadow: 0 0 10px #FFD84D55; }
+.pbtn.dj.mixing { animation: djpulse .8s ease-in-out infinite alternate; }
+@keyframes djpulse { to { box-shadow: 0 0 18px #FFD84Daa; } }
+.djcard { padding: 8px 12px; margin: 8px 0; }
+.djcard .opt { margin: 0 0 6px; }
+.djrow { gap: 6px; align-items: center; flex-wrap: wrap; }
+.djrow .k { margin: 0 4px 0 0; }
+.djcard.off .djrow { opacity: .45; }

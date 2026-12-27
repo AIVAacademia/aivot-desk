@@ -136,3 +136,10 @@ test('notas rápidas', () => {
   assert.strictEqual(parseCommand('nota rápida').type, 'noteOpen');
   assert.strictEqual(parseCommand('anota comprar pan').type, 'task');
 });
+
+test('modo DJ', () => {
+  assert.deepStrictEqual(parseCommand('activa el modo DJ'), { type: 'dj', on: true });
+  assert.deepStrictEqual(parseCommand('mezcla las canciones'), { type: 'dj', on: true });
+  assert.deepStrictEqual(parseCommand('quita el modo dj'), { type: 'dj', on: false });
+  assert.strictEqual(parseCommand('siguiente canción').type, 'musicNext');
+});

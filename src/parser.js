@@ -8,7 +8,7 @@
  *   focus { minutes } | break { minutes } | stop | pause | resume
  *   task { text } | habitInc { name, amount } | habitNew { name, goal }
  *   organize { target } | open { names } | note { text } | noteOpen | help | empty
- *   musicPlay { ambient } | musicPause | musicNext | musicPrev
+ *   musicPlay { ambient } | musicPause | musicNext | musicPrev | dj { on }
  */
 const { norm, capitalize, addDays } = require('./util');
 
@@ -192,6 +192,12 @@ function parseCommand(input, now = new Date()) {
     const text = cleanText(t.o) || 'Recordatorio';
     if (!when) return { type: 'needTime', text };
     return { type: 'reminder', text, at: when.at, repeat: when.repeat };
+  }
+
+  // Modo DJ: «modo dj», «activa el modo dj», «mezcla las canciones», «quita el modo dj»
+  if (/\b(?:modo )?(?:dj|di ?yei|deejay)\b|\bmezcla(?:r|me)? (?:las |mis )?(?:canciones|musica|temas)\b/.test(n)) {
+    const off = /\b(?:quita|quitar|apaga|apagar|desactiva|desactivar|sin|no|para|deten|detener)\b/.test(n);
+    return { type: 'dj', on: !off };
   }
 
   // Música

@@ -6,8 +6,12 @@
     white: { name: 'Ruido blanco', icon: '💨' },
   };
 
-  const audio = new Audio();
-  audio.preload = 'auto';
+  // Dos «platos» como un DJ: uno suena y el otro prepara la siguiente canción para mezclarla.
+  const decks = [new Audio(), new Audio()];
+  decks.forEach((d) => { d.preload = 'auto'; });
+  let audio = decks[0]; // el plato que manda (el que ves en pantalla)
+  let dj = { on: false, seconds: 8 };
+  let mix = null; // mezcla en curso: { from, to, start, dur, raf }
   let tracks = [];
   let order = [];
   let pos = -1;
@@ -44,8 +48,39 @@
     return { buf, loopEnd: (len - fade) / sr };
   }
 
-  function startAmbient(type) {
+  function audioCtx() {
     ctx = ctx || new AudioContext();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  /* Cada plato pasa por: filtro de bajos → volumen de la mezcla → volumen general.
+     Si el sistema no deja procesar el audio, la mezcla se hace solo con el volumen. */
+  let master = null;
+  function wire(deck) {
+    if (deck._wired !== undefined) return deck._wired;
+    try {
+      const c = audioCtx();
+      if (!master) { master = c.createGain(); master.gain.value = 1; master.connect(c.destination); }
+      const src = c.createMediaElementSource(deck);
+      const low = c.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 220; low.gain.value = 0;
+      const g = c.createGain(); g.gain.value = 1;
+      src.connect(low).connect(g).connect(master);
+      deck._low = low; deck._g = g; deck._wired = true;
+    } catch { deck._wired = false; }
+    return deck._wired;
+  }
+  // nivel de mezcla de un plato (0–1) y cuánto le quitamos a los bajos (0 = nada, 1 = todo)
+  function deckLevel(deck, level, bassCut) {
+    if (deck._wired) {
+      deck._g.gain.value = level;
+      deck._low.gain.value = -26 * bassCut;
+      deck.volume = volume;
+    } else deck.volume = Math.max(0, Math.min(1, volume * level));
+  }
+
+  function startAmbient(type) {
+    audioCtx();
     if (ctx.state === 'suspended') ctx.resume();
     stopAmbient();
     const { buf, loopEnd } = noiseBuffer(type);
@@ -114,25 +149,88 @@
 
   function loadAt(p, autoplay) {
     if (!tracks.length) return;
+    endMix();
     pos = (p + order.length) % order.length;
     const t = current();
+    wire(audio);
+    deckLevel(audio, 1, 0);
     audio.src = t.url;
     if (autoplay) audio.play().catch(() => next());
     emit();
   }
 
+  /* ---------- Modo DJ: mezclas entre canciones ---------- */
+  const other = (d) => (d === decks[0] ? decks[1] : decks[0]);
+
+  /** Empieza a mezclar hacia la canción en la posición p, en `dur` segundos. */
+  function mixTo(p, dur) {
+    if (!tracks.length) return;
+    endMix();
+    const from = audio;
+    const to = other(from);
+    pos = (p + order.length) % order.length;
+    const t = current();
+    wire(from); wire(to);
+    to.src = t.url;
+    deckLevel(to, 0, 1);
+    audio = to; // la pantalla ya muestra la que entra
+    mix = { from, to, start: 0, dur: Math.max(1, dur), title: t.name };
+    to.play().then(() => {
+      if (!mix || mix.to !== to) return;
+      mix.start = performance.now();
+      step();
+    }).catch(() => { endMix(); next(); });
+    emit();
+  }
+
+  function step() {
+    if (!mix) return;
+    const k = Math.min(1, (performance.now() - mix.start) / (mix.dur * 1000));
+    // volúmenes de igual potencia (no hay bajón a mitad) e intercambio de bajos en el centro
+    const swap = Math.min(1, Math.max(0, (k - 0.4) / 0.2));
+    deckLevel(mix.from, Math.cos(k * Math.PI / 2), swap);
+    deckLevel(mix.to, Math.sin(k * Math.PI / 2), 1 - swap);
+    if (k >= 1) return endMix();
+    mix.raf = setTimeout(step, 40);
+  }
+
+  function endMix() {
+    if (!mix) return;
+    const { from, to } = mix;
+    clearTimeout(mix.raf);
+    mix = null;
+    from.pause();
+    from.removeAttribute('src');
+    from.load();
+    deckLevel(to, 1, 0);
+    emit();
+  }
+
+  /** Cuándo empezar la mezcla: unos segundos antes del final (si la canción es lo bastante larga). */
+  function mixSeconds(d) {
+    return Math.min(dj.seconds, Math.max(0, (d || 0) / 4));
+  }
+
   let failures = 0;
-  audio.addEventListener('ended', () => next());
-  audio.addEventListener('error', () => {
-    if (mode !== 'file' || !audio.src) return;
-    // archivo movido o dañado: saltamos al siguiente (sin entrar en bucle)
-    if (++failures < tracks.length) next();
-    else { playing = false; emit(); }
+  decks.forEach((d) => {
+    const mine = (fn) => (e) => { if (d === audio) fn(e); };
+    d.addEventListener('ended', mine(() => next(true)));
+    d.addEventListener('error', mine(() => {
+      if (mode !== 'file' || !d.getAttribute('src')) return;
+      // archivo movido o dañado: saltamos al siguiente (sin entrar en bucle)
+      if (++failures < tracks.length) { endMix(); next(true); } else { playing = false; emit(); }
+    }));
+    d.addEventListener('playing', mine(() => { failures = 0; playing = true; emit(); }));
+    d.addEventListener('pause', mine(() => { if (mode === 'file' && !mix) { playing = false; emit(); } }));
+    d.addEventListener('timeupdate', mine(() => {
+      emitTime();
+      // Modo DJ: al acercarse el final, entra la siguiente canción mezclada
+      const left = d.duration - d.currentTime;
+      const secs = mixSeconds(d.duration);
+      if (dj.on && !mix && mode === 'file' && tracks.length > 1 && secs >= 1 && left > 0 && left <= secs && !d.paused) mixTo(pos + 1, left);
+    }));
+    d.addEventListener('loadedmetadata', mine(() => emitTime()));
   });
-  audio.addEventListener('playing', () => { failures = 0; playing = true; emit(); });
-  audio.addEventListener('pause', () => { if (mode === 'file') { playing = false; emit(); } });
-  audio.addEventListener('timeupdate', () => emitTime());
-  audio.addEventListener('loadedmetadata', () => emitTime());
 
   /* ---------- API ---------- */
   /** play() sigue con lo último; play('music') prefiere tus canciones; play('rain'|'brown'|'white') pone ese sonido. */
@@ -142,14 +240,16 @@
     if (tracks.length) {
       stopAmbient();
       mode = 'file';
-      if (!current()) return loadAt(0, true);
+      if (!current() || !audio.getAttribute('src')) return loadAt(Math.max(pos, 0), true);
       audio.play().catch(() => next());
+      if (mix) mix.from.play().catch(() => {});
       return;
     }
     return playAmbient('rain');
   }
 
   function playAmbient(type) {
+    endMix();
     audio.pause();
     mode = 'ambient';
     ambient = type;
@@ -159,15 +259,20 @@
   }
 
   function pause() {
-    if (mode === 'ambient') { stopAmbient(); playing = false; emit(); } else audio.pause();
+    if (mode === 'ambient') { stopAmbient(); playing = false; emit(); return; }
+    endMix();
+    audio.pause();
   }
 
   function toggle() { if (playing) pause(); else play(); }
 
-  function next() {
+  /** Siguiente canción. En modo DJ, con música sonando, la mezcla rápido en vez de cortarla. */
+  function next(auto) {
     if (!tracks.length) return;
     if (mode === 'ambient') stopAmbient();
+    const wasPlaying = mode === 'file' && playing && !audio.paused;
     mode = 'file';
+    if (dj.on && wasPlaying && auto !== true && tracks.length > 1) return mixTo(pos + 1, Math.min(4, dj.seconds));
     loadAt(pos + 1, true);
   }
 
@@ -181,9 +286,11 @@
 
   function playTrack(url) {
     stopAmbient();
-    mode = 'file';
     const ti = tracks.findIndex((t) => t.url === url);
     if (ti < 0) return;
+    const wasPlaying = mode === 'file' && playing && !audio.paused;
+    if (dj.on && wasPlaying && tracks[ti].url !== (current() || {}).url) return mixTo(order.indexOf(ti), Math.min(4, dj.seconds));
+    mode = 'file';
     loadAt(order.indexOf(ti), true);
   }
 
@@ -193,19 +300,26 @@
     if (same) return;
     tracks = list;
     rebuildOrder(keep);
-    if (mode === 'file' && keep && !current()) { audio.pause(); audio.removeAttribute('src'); playing = false; }
+    if (mode === 'file' && keep && !current()) { endMix(); audio.pause(); audio.removeAttribute('src'); playing = false; }
     emit();
   }
 
   function setVolume(v) {
     volume = Math.max(0, Math.min(1, v));
-    audio.volume = volume;
+    decks.forEach((d) => { if (d._wired || !mix) d.volume = volume; });
     if (ambOut && ambient) ambOut.gain.setTargetAtTime(gainFor(ambient), ctx.currentTime, 0.1);
   }
 
   function setShuffle(on) {
     shuffle = !!on;
     rebuildOrder(current() && current().url);
+    emit();
+  }
+
+  function setDJ(on, seconds) {
+    dj.on = !!on;
+    if (seconds) dj.seconds = Math.max(2, Math.min(15, +seconds || 8));
+    if (!dj.on) endMix();
     emit();
   }
 
@@ -220,10 +334,12 @@
       mode,
       ambient,
       shuffle,
+      dj: dj.on,
+      mixing: !!mix,
       hasTracks: tracks.length > 0,
       url: t ? t.url : null,
       title: mode === 'ambient' ? AMBIENTS[ambient].name : t ? t.name : '',
-      sub: mode === 'ambient' ? 'Sonido de AIVOT · sin fin' : t ? `Tu música · ${order.indexOf(tracks.indexOf(t)) + 1} de ${tracks.length}` : '',
+      sub: mode === 'ambient' ? 'Sonido de AIVOT · sin fin' : mix ? '🎛 Mezclando como DJ…' : t ? `Tu música · ${order.indexOf(tracks.indexOf(t)) + 1} de ${tracks.length}${dj.on ? ' · 🎛 DJ' : ''}` : '',
       time: mode === 'file' ? audio.currentTime : 0,
       duration: mode === 'file' ? audio.duration || 0 : 0,
     };
@@ -242,7 +358,7 @@
   function emitTime() { const i = info(); listeners.forEach((f) => f(i, 'time')); }
 
   global.Player = {
-    AMBIENTS, play, pause, toggle, next, prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, seek, info,
+    AMBIENTS, play, pause, toggle, next: () => next(), prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, setDJ, seek, info,
     onChange: (f) => listeners.push(f),
     get volume() { return volume; },
   };

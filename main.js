@@ -46,6 +46,8 @@ const DEFAULTS = {
     clockFormat: '12',
     voice: false,
     tips: 'normal',
+    djMode: false,
+    djSeconds: 8,
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -342,6 +344,7 @@ const HELP = [
   '«foco de 50 con lluvia»',
   '«abre spotify y word» · «abre youtube» · «abre mis descargas»',
   '«nota: comprar tinta» · «nota rápida» (o Ctrl/⌘ + Shift + N)',
+  '«modo DJ» (mezcla tus canciones) · «quita el modo DJ»',
 ];
 
 // Único enlace externo que abre la app
@@ -452,6 +455,12 @@ function runCommand(text, voice = false) {
     case 'musicPrev':
       player('prev');
       return { ok: true, message: 'Anterior ⏮' };
+    case 'dj':
+      d.settings.djMode = c.on;
+      changed();
+      if (c.on && !d.playlist.length) return { ok: true, message: 'Modo DJ listo 🎛 Agrega tus canciones en Música y las mezclo una con otra.', tab: 'musica' };
+      if (c.on) setFlash('music', 2500);
+      return { ok: true, message: c.on ? `Modo DJ activado 🎛 Mezclaré tus canciones con ${d.settings.djSeconds} segundos de transición.` : 'Modo DJ apagado: las canciones cambian sin mezcla.', tab: 'musica' };
     case 'break':
       startTimer('break', c.minutes);
       return { ok: true, message: `Pausa de ${c.minutes} min. Estira, toma agua, respira.`, tab: 'hoy' };
@@ -831,7 +840,8 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice', 'tips'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice', 'tips', 'djMode', 'djSeconds'].includes(key)) return;
+    if (key === 'djSeconds' && ![4, 8, 12].includes(value)) return;
     if (key === 'tips' && !['off', 'pocas', 'normal'].includes(value)) return;
     if (key === 'tips' && value === 'off' && tip) tip = null;
     if (key === 'voice' && value && !voiceReady()) return;
