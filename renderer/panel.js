@@ -412,7 +412,7 @@ function renderTracks() {
   const i = Player.info();
   $('#trackList').replaceChildren(...(S.playlist.length ? S.playlist.map((t, n) => el('li', { class: i.url === t.url ? 'on' : '', title: t.path, onclick: () => Player.playTrack(t.url) },
     el('span', { class: 'num' }, i.url === t.url && i.playing ? '♪' : n + 1),
-    el('div', { class: 'txt' }, t.name),
+    el('div', { class: 'txt' }, (/\.(mp4|m4v|mov|mkv|ogv)$/i.test(t.path) ? '🎬 ' : '') + t.name),
     el('button', { class: 'icon del', title: 'Quitar de la lista', 'aria-label': 'Quitar de la lista', onclick: (e) => { e.stopPropagation(); aivot.invoke('music:remove', t.path); } }, '✕'),
   )) : [el('li', { class: 'empty' }, 'Agrega canciones o una carpeta, o arrástralas aquí. Se reproducen desde tu computadora.')]));
 }
@@ -469,7 +469,7 @@ $('#pVol').addEventListener('input', (e) => {
 $('#addFiles').addEventListener('click', async () => { const n = await aivot.invoke('music:pick', 'files'); if (n) reply({ ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` }); });
 $('#addFolder').addEventListener('click', async () => {
   const n = await aivot.invoke('music:pick', 'folder');
-  if (n === 0) reply({ ok: false, message: 'No encontré audios nuevos en esa carpeta (mp3, m4a, wav, ogg, flac…).' });
+  if (n === 0) reply({ ok: false, message: 'No encontré audios ni videos nuevos en esa carpeta (mp3, m4a, wav, flac, mp4, mkv…).' });
   else if (n) reply({ ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` });
 });
 for (const id of ['#setMusicFocus', '#setMusicFocus2']) $(id).addEventListener('change', (e) => aivot.invoke('settings:set', 'musicWithFocus', e.target.checked));
@@ -508,7 +508,7 @@ window.addEventListener('drop', async (e) => {
   if (!paths.length) return;
   if (activeTab() === 'musica') {
     const n = await aivot.invoke('music:add', paths);
-    reply(n ? { ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` } : { ok: false, message: 'Ahí no encontré audios (mp3, m4a, wav, ogg, flac…).' });
+    reply(n ? { ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` } : { ok: false, message: 'Ahí no encontré audios ni videos (mp3, m4a, wav, flac, mp4, mkv…).' });
     return;
   }
   if (await aivot.invoke('org:setDir', paths[0])) {

@@ -68,6 +68,9 @@ let listening = false;
 let tip = null; // sugerencia pendiente de AIVOT
 let noteWin = null;
 const AUDIO_EXT = ['mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus', 'flac', 'webm'];
+// De los videos solo se reproduce el sonido, como una canción más
+const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'mkv', 'webm', 'ogv'];
+const MEDIA_EXT = [...new Set([...AUDIO_EXT, ...VIDEO_EXT])];
 
 /* ---------- Ventanas ---------- */
 
@@ -397,7 +400,7 @@ function collectAudio(paths, depth = 0, out = []) {
       let names = [];
       try { names = fs.readdirSync(p).filter((n) => !n.startsWith('.')).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })); } catch { /* sin permiso */ }
       collectAudio(names.map((n) => path.join(p, n)), depth + 1, out);
-    } else if (st.isFile() && AUDIO_EXT.includes(path.extname(p).slice(1).toLowerCase())) {
+    } else if (st.isFile() && MEDIA_EXT.includes(path.extname(p).slice(1).toLowerCase())) {
       out.push(p);
     }
   }
@@ -889,7 +892,7 @@ function handlers() {
     try {
       const r = await dialog.showOpenDialog(panel, kind === 'folder'
         ? { title: 'Carpeta con tu música', properties: ['openDirectory'] }
-        : { title: 'Elige canciones', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Audio', extensions: AUDIO_EXT }] });
+        : { title: 'Elige canciones o videos', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Música y videos', extensions: MEDIA_EXT }, { name: 'Solo audio', extensions: AUDIO_EXT }, { name: 'Solo videos (se oye el sonido)', extensions: VIDEO_EXT }] });
       return r.canceled ? 0 : addMusic(r.filePaths);
     } finally {
       dialogOpen = false;
