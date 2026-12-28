@@ -1,4 +1,4 @@
-/* AIVOT en SVG: robot blanco y azul, pantalla oscura, ojos celestes, audífonos y «AIVA» en el pecho. */
+/* AIVOT en SVG: robot blanco y azul, pantalla oscura, ojos celestes, audífonos con antenitas y «AIVA» en el pecho. */
 (function (global) {
   const C = { white: '#FFFFFF', shade: '#DCE6F7', blue: '#1C5FC4', blueDark: '#123F86', screen: '#0A1430', eye: '#5CE1FF' };
 
@@ -32,6 +32,7 @@
     .bang{fill:#FFC83D;font:900 22px system-ui,sans-serif}
     .note{fill:${C.eye};font:700 16px system-ui,sans-serif}.note.small{font-size:12px}
     .wave{fill:none;stroke:${C.eye};stroke-width:3;stroke-linecap:round}
+    .tip{fill:${C.eye};filter:drop-shadow(0 0 3px ${C.eye})}
     .bulb circle{fill:#FFD84D;filter:drop-shadow(0 0 5px #FFD84D)}.bulb .base{fill:#C9D6EE}.bulb .rays{stroke:#FFD84D;stroke-width:2;stroke-linecap:round}`;
 
   /** Crea el SVG de AIVOT dentro de `el`. Devuelve un controlador. */
@@ -55,6 +56,10 @@
     <text x="60" y="108.5" text-anchor="middle" fill="#fff" font-family="system-ui,Segoe UI,sans-serif" font-weight="800" font-size="9" textLength="29" lengthAdjust="spacingAndGlyphs">AIVOT</text>
     <!-- cabeza -->
     <rect x="18" y="22" width="84" height="64" rx="27" fill="url(#${id}h)"/>
+    <!-- antenitas cortas sobre los audífonos -->
+    <path d="M15 39 L13 30 M105 39 L107 30" stroke="${C.blue}" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="12.6" cy="28.2" r="3.2" class="tip"/>
+    <circle cx="107.4" cy="28.2" r="3.2" class="tip"/>
     <!-- audífonos: orejeras -->
     <rect x="8" y="38" width="16" height="32" rx="7" fill="${C.blue}"/>
     <rect x="96" y="38" width="16" height="32" rx="7" fill="${C.blue}"/>
