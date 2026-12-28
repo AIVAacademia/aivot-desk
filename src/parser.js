@@ -171,6 +171,13 @@ function parseCommand(input, now = new Date()) {
     return { type: 'organize', target };
   }
 
+  // Listas: «crea una lista estudio», «pon mi lista estudio», «pon toda mi música»
+  const lc = /^(?:crea|crear|creame|haz|hacer|nueva)(?: una)?(?: nueva)? (?:lista|playlist)(?: de reproduccion)?(?: (?:llamada|que se llame|de nombre))? (.+)$/.exec(n);
+  if (lc) return { type: 'listCreate', name: t.o.slice(t.o.length - lc[1].length).trim() };
+  if (/^(?:pon|ponme|reproduce|toca|escuchar|quiero escuchar)(?: (?:toda|todas))? (?:mi|mis|la|las) (?:musica|canciones)(?: completa)?[.!]?$/.test(n) && /\btoda|completa|todas/.test(n)) return { type: 'listAll' };
+  const lp = /^(?:pon|ponme|reproduce|toca|abre|escuchar|quiero escuchar)(?: (?:mi|la|una))? (?:lista|playlist)(?: de reproduccion)?(?: (?:de|llamada))? (.+)$/.exec(n);
+  if (lp) return { type: 'listPlay', name: t.o.slice(t.o.length - lp[1].length).trim().replace(/[.!]$/, '') };
+
   // Notas rápidas: «nota: comprar pan», «nueva nota idea para el video», «nota rápida»
   if (/^(?:(?:abre|abrir|crea|crear|nueva|haz|hacer)(?: una)? )?(?:nota|notas) ?(?:rapida)?[.!]?$/.test(n)) return { type: 'noteOpen' };
   const NOTE_RE = /^(?:(?:nueva|una|crea(?:r)?(?: una)?|guarda(?:r)?(?: una)?|apunta(?:r)?(?: una)?|anota(?:r)?(?: una)?|escribe(?: una)?) )?(?:nota|idea)(?: rapida)?(?: que dice)?[:,]?\s+/;

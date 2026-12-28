@@ -138,6 +138,7 @@ aivot.on('tick', ({ timer, expr }) => {
 /* ---------- Render del estado ---------- */
 aivot.on('state', (s) => render(s));
 
+let S0List;
 function render(s) {
   S = s;
   renderTimer(s.timer);
@@ -203,7 +204,10 @@ function render(s) {
 
   // Música
   if (!volumeSet) { volumeSet = true; Player.setVolume(s.settings.musicVolume ?? 0.6); $('#pVol').value = Math.round(Player.volume * 100); }
+  const listChanged = S0List !== undefined && S0List !== s.activeList;
+  S0List = s.activeList;
   Player.setTracks(s.playlist);
+  if (listChanged && s.playlist.length) Player.playTrack(s.playlist[0].url);
   Player.setDJ(!!s.settings.djMode, s.settings.djSeconds || 8);
   $('#setDJ').checked = !!s.settings.djMode;
   $('#djCard').classList.toggle('off', !s.settings.djMode);
@@ -411,14 +415,95 @@ $('#ambients').replaceChildren(...Object.entries(Player.AMBIENTS).map(([k, a]) =
   el('button', { 'data-amb': k, onclick: () => { const i = Player.info(); if (i.playing && i.mode === 'ambient' && i.ambient === k) Player.pause(); else Player.playAmbient(k); } },
     el('span', {}, a.icon), a.name)));
 
+/* ---------- Tu música: listas y orden ---------- */
+const isVid = (p) => /\.(mp4|m4v|mov|mkv|ogv)$/i.test(p);
+
+/** Ventanita para escribir un nombre (Electron no tiene prompt). */
+function askName(title, value = '') {
+  return new Promise((resolve) => {
+    $('#askTitle').textContent = title;
+    $('#askIn').value = value;
+    $('#ask').hidden = false;
+    $('#askIn').focus();
+    $('#askIn').select();
+    const done = (v) => { $('#ask').hidden = true; $('#askForm').onsubmit = null; $('#askNo').onclick = null; resolve(v); };
+    $('#askForm').onsubmit = (e) => { e.preventDefault(); done($('#askIn').value.trim() || null); };
+    $('#askNo').onclick = () => done(null);
+    $('#askIn').onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
+  });
+}
+
+/** Menú «Agregar a…» junto al botón ➕ de una canción. */
+function openPick(btn, t) {
+  const box = $('#pickList');
+  const close = () => { box.hidden = true; document.removeEventListener('mousedown', outside, true); };
+  const outside = (e) => { if (!box.contains(e.target)) close(); };
+  const add = async (id, name) => {
+    close();
+    const n = await aivot.invoke('list:add', id, [t.path]);
+    reply(n ? { ok: true, message: `Agregada a «${name}» ✅` } : { ok: true, message: `Ya estaba en «${name}».` });
+  };
+  box.replaceChildren(el('b', {}, 'Agregar a…'),
+    ...S.lists.filter((l) => l.id !== S.activeList).map((l) => el('button', { onclick: () => add(l.id, l.name) }, `🎵 ${l.name}`, el('small', {}, String(l.count)))),
+    el('button', { class: 'new', onclick: async () => { close(); const name = await askName('Nombre de la nueva lista'); if (name) { await aivot.invoke('list:create', name, [t.path]); reply({ ok: true, message: `Creé «${name}» con esta canción ✅` }); } } }, '＋ Nueva lista…'));
+  const r = btn.getBoundingClientRect();
+  box.hidden = false;
+  box.style.top = Math.min(r.bottom + 4, innerHeight - box.offsetHeight - 8) + 'px';
+  box.style.left = Math.max(8, r.right - box.offsetWidth) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', outside, true));
+}
+
+let dragFrom = null; // arrastrar para ordenar (canciones o listas)
+function dragRow(li, idx, kind) {
+  li.draggable = true;
+  li.addEventListener('dragstart', (e) => { dragFrom = { idx, kind }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-aivot', String(idx)); li.classList.add('dragging'); });
+  li.addEventListener('dragend', () => { dragFrom = null; li.classList.remove('dragging'); $$('.dragover').forEach((x) => x.classList.remove('dragover')); });
+  li.addEventListener('dragover', (e) => { if (!dragFrom || dragFrom.kind !== kind) return; e.preventDefault(); e.stopPropagation(); li.classList.add('dragover'); });
+  li.addEventListener('dragleave', () => li.classList.remove('dragover'));
+  li.addEventListener('drop', (e) => {
+    if (!dragFrom || dragFrom.kind !== kind) return;
+    e.preventDefault(); e.stopPropagation();
+    li.classList.remove('dragover');
+    if (dragFrom.idx !== idx) aivot.invoke(kind === 'list' ? 'list:moveList' : 'list:move', dragFrom.idx, idx);
+    dragFrom = null;
+  });
+}
+
+function renderLists() {
+  const cur = S.lists.find((l) => l.id === S.activeList);
+  $('#lists').replaceChildren(
+    el('button', { class: 'chip' + (!cur ? ' on' : ''), onclick: () => aivot.invoke('list:select', null) }, '🎧 Toda mi música', el('small', {}, String(S.library))),
+    ...S.lists.map((l, n) => { const b = el('button', { class: 'chip' + (cur && cur.id === l.id ? ' on' : ''), title: 'Arrástrala para cambiar el orden de tus listas', onclick: () => aivot.invoke('list:select', l.id) }, `🎵 ${l.name}`, el('small', {}, String(l.count))); dragRow(b, n, 'list'); return b; }),
+    el('button', { class: 'chip add', onclick: async () => { const name = await askName('Nombre de la nueva lista', ''); if (name) { await aivot.invoke('list:create', name); reply({ ok: true, message: `Lista «${name}» creada. Ve a «Toda mi música» y usa ➕ para llenarla.` }); } } }, '＋ Nueva lista'));
+  const sortBtns = [
+    el('button', { class: 'link', title: 'Ordenar de la A a la Z', onclick: () => aivot.invoke('list:sort', 'az') }, 'A→Z'),
+    el('button', { class: 'link', title: 'Ordenar de la Z a la A', onclick: () => aivot.invoke('list:sort', 'za') }, 'Z→A'),
+  ];
+  $('#listBar').replaceChildren(...(S.playlist.length > 1 ? [el('span', {}, 'Ordenar:'), ...sortBtns, el('span', { class: 'hint' }, 'o arrastra ⠿')] : []),
+    ...(cur ? [el('span', { class: 'sp' }),
+      el('button', { class: 'link', onclick: async () => { const name = await askName('Nuevo nombre de la lista', cur.name); if (name) aivot.invoke('list:rename', cur.id, name); } }, '✏ Renombrar'),
+      el('button', { class: 'link danger', onclick: () => { if (confirm(`¿Borrar la lista «${cur.name}»? Tus canciones no se borran.`)) aivot.invoke('list:delete', cur.id); } }, '🗑 Borrar lista')] : []));
+}
+
 function renderTracks() {
   if (!S) return;
+  renderLists();
   const i = Player.info();
-  $('#trackList').replaceChildren(...(S.playlist.length ? S.playlist.map((t, n) => el('li', { class: i.url === t.url ? 'on' : '', title: t.path, onclick: () => Player.playTrack(t.url) },
-    el('span', { class: 'num' }, i.url === t.url && i.playing ? '♪' : n + 1),
-    el('div', { class: 'txt' }, (/\.(mp4|m4v|mov|mkv|ogv)$/i.test(t.path) ? '🎬 ' : '') + t.name),
-    el('button', { class: 'icon del', title: 'Quitar de la lista', 'aria-label': 'Quitar de la lista', onclick: (e) => { e.stopPropagation(); aivot.invoke('music:remove', t.path); } }, '✕'),
-  )) : [el('li', { class: 'empty' }, 'Agrega canciones o una carpeta, o arrástralas aquí. Se reproducen desde tu computadora.')]));
+  const inList = !!S.activeList;
+  const last = S.playlist.length - 1;
+  $('#trackList').replaceChildren(...(S.playlist.length ? S.playlist.map((t, n) => {
+    const li = el('li', { class: i.url === t.url ? 'on' : '', title: t.path, onclick: () => Player.playTrack(t.url) },
+      el('span', { class: 'grip', title: 'Arrastra para ordenar' }, '⠿'),
+      el('span', { class: 'num' }, i.url === t.url && i.playing ? '♪' : n + 1),
+      el('div', { class: 'txt' }, (isVid(t.path) ? '🎬 ' : '') + t.name),
+      el('span', { class: 'acts' },
+        el('button', { class: 'icon', title: 'Subir', 'aria-label': 'Subir', disabled: n === 0, onclick: (e) => { e.stopPropagation(); aivot.invoke('list:move', n, n - 1); } }, '▲'),
+        el('button', { class: 'icon', title: 'Bajar', 'aria-label': 'Bajar', disabled: n === last, onclick: (e) => { e.stopPropagation(); aivot.invoke('list:move', n, n + 1); } }, '▼'),
+        el('button', { class: 'icon', title: 'Agregar a una lista', 'aria-label': 'Agregar a una lista', onclick: (e) => { e.stopPropagation(); openPick(e.currentTarget, t); } }, '➕'),
+        el('button', { class: 'icon del', title: inList ? 'Quitar de esta lista' : 'Quitar de tu música', 'aria-label': 'Quitar', onclick: (e) => { e.stopPropagation(); aivot.invoke('music:remove', t.path); } }, '✕')));
+    dragRow(li, n, 'track');
+    return li;
+  }) : [el('li', { class: 'empty' }, inList ? 'Esta lista está vacía. Ve a «Toda mi música» y toca ➕ en las canciones que quieras, o arrastra archivos aquí.' : 'Agrega canciones o una carpeta, o arrástralas aquí. Se reproducen desde tu computadora.')]));
 }
 
 function renderPlayer(i) {
@@ -509,18 +594,21 @@ $$('#orgQuick [data-dir]').forEach((b) => b.addEventListener('click', async () =
 /* ---------- Soltar carpetas y canciones sobre el panel ---------- */
 let dragDepth = 0;
 const activeTab = () => ($('.tabs button.on') || {}).dataset?.tab;
+const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 window.addEventListener('dragenter', (e) => {
   e.preventDefault();
+  if (!hasFiles(e)) return;
   if (++dragDepth !== 1) return;
   const music = activeTab() === 'musica';
   $('#dropTitle').textContent = music ? 'Suelta tus canciones, videos o carpetas' : 'Suelta un audio, video o carpeta';
   $('#dropSub').textContent = music ? 'Los agrego a tu música y suena el primero' : 'Audios y videos suenan al instante · carpetas: AIVOT las ordena';
   $('#drop').hidden = false;
 });
-window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
+window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
 window.addEventListener('dragover', (e) => e.preventDefault());
 window.addEventListener('drop', async (e) => {
   e.preventDefault();
+  if (!hasFiles(e)) return;
   dragDepth = 0;
   $('#drop').hidden = true;
   const paths = [...e.dataTransfer.files].map((f) => { try { return aivot.pathForFile(f); } catch { return ''; } }).filter(Boolean);

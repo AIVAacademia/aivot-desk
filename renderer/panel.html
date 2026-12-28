@@ -115,6 +115,8 @@
       <span class="k">Sonidos para concentrarte · sin internet</span>
       <div class="ambients" id="ambients"></div>
       <div class="khead"><span class="k">Tu música</span><span><button class="btn small" id="addFiles">+ Canciones o videos</button> <button class="btn small" id="addFolder">+ Carpeta</button></span></div>
+      <div class="lists" id="lists"></div>
+      <div class="listbar" id="listBar"></div>
       <ul class="list tracks" id="trackList"></ul>
       <div class="card djcard" id="djCard">
         <label class="opt"><input type="checkbox" id="setDJ"> 🎛 <b>Modo DJ</b>: mezclar cada canción con la siguiente</label>
@@ -218,6 +220,8 @@
     </div>
   </div>
 
+  <div id="ask" class="ask" hidden><form id="askForm"><b id="askTitle"></b><input id="askIn" maxlength="40" autocomplete="off"><div class="row"><button type="button" class="btn ghost small" id="askNo">Cancelar</button><button class="btn primary small">Listo</button></div></form></div>
+  <div id="pickList" class="picklist" hidden></div>
   <div id="drop" class="drop" hidden><div><b id="dropTitle">Suelta la carpeta</b><small id="dropSub">AIVOT te mostrará qué puede ordenar</small></div></div>
 
   <footer class="cmd">

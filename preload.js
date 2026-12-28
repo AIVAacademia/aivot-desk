@@ -9,6 +9,7 @@ const INVOKE = new Set([
   'habit:inc', 'habit:add', 'habit:delete',
   'org:choose', 'org:preview', 'org:apply', 'org:undo', 'org:open', 'org:setDir',
   'music:state', 'music:pick', 'music:add', 'music:remove', 'music:clear',
+  'list:create', 'list:select', 'list:rename', 'list:delete', 'list:add', 'list:move', 'list:moveList', 'list:sort',
   'settings:set',
   'panel:toggle', 'panel:hide',
   'mascot:drag', 'mascot:dragEnd', 'mascot:ignore', 'mascot:menu', 'mascot:toggle',

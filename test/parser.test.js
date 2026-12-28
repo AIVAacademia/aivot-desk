@@ -143,3 +143,12 @@ test('modo DJ', () => {
   assert.deepStrictEqual(parseCommand('quita el modo dj'), { type: 'dj', on: false });
   assert.strictEqual(parseCommand('siguiente canción').type, 'musicNext');
 });
+
+test('listas de reproducción', () => {
+  assert.deepStrictEqual(parseCommand('crea una lista Estudio'), { type: 'listCreate', name: 'Estudio' });
+  assert.deepStrictEqual(parseCommand('pon mi lista estudio'), { type: 'listPlay', name: 'estudio' });
+  assert.deepStrictEqual(parseCommand('abre mi lista relax'), { type: 'listPlay', name: 'relax' });
+  assert.deepStrictEqual(parseCommand('pon toda mi música'), { type: 'listAll' });
+  assert.strictEqual(parseCommand('pon música').type, 'musicPlay');
+  assert.strictEqual(parseCommand('nota: lista de compras').type, 'note');
+});

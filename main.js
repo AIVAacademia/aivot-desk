@@ -30,7 +30,9 @@ const DEFAULTS = {
   habits: [{ id: 'agua', name: 'Tomar agua', goal: 8, log: {} }],
   focusLog: {},
   undo: [],
-  playlist: [],
+  playlist: [],      // toda tu música
+  lists: [],         // tus listas: { id, name, tracks: [rutas] }
+  activeList: null,  // la lista que suena (null = toda tu música)
   notes: [],
   tipLog: {},
   settings: {
@@ -182,7 +184,11 @@ function stateData() {
     },
     settings: { ...d.settings, organizeDir: organizeDir() },
     undo: d.undo.map((u) => ({ id: u.id, at: u.at, moved: u.moved, dir: u.dir })),
-    playlist: d.playlist.map((p) => ({ path: p, name: path.basename(p, path.extname(p)), url: pathToFileURL(p).href })),
+    // lo que suena: la lista elegida o toda tu música
+    playlist: queue().map((p) => ({ path: p, name: path.basename(p, path.extname(p)), url: pathToFileURL(p).href })),
+    library: d.playlist.length,
+    lists: d.lists.map((l) => ({ id: l.id, name: l.name, count: l.tracks.length })),
+    activeList: activeList() ? activeList().id : null,
     platform: process.platform,
     version: app.getVersion(),
     icons: folderIcons.ICONS.map((i) => ({ id: i.id, name: i.name })),
@@ -356,6 +362,7 @@ const HELP = [
   '«abre spotify y word» · «abre youtube» · «abre mis descargas»',
   '«nota: comprar tinta» · «nota rápida» (o Ctrl/⌘ + Shift + N)',
   '«modo DJ» (mezcla tus canciones) · «quita el modo DJ»',
+  '«crea una lista estudio» · «pon mi lista estudio» · «pon toda mi música»',
 ];
 
 // Único enlace externo que abre la app
@@ -415,14 +422,53 @@ function collectAudio(paths, depth = 0, out = []) {
   return out;
 }
 
+/** Agrega a toda tu música (y a la lista que tengas abierta). Devuelve cuántos encontró. */
 function addMusic(paths) {
   const found = collectAudio(paths);
   const set = new Set(store.data.playlist);
-  let added = 0;
-  for (const f of found) if (!set.has(f) && set.size < 1000) { set.add(f); store.data.playlist.push(f); added++; }
+  for (const f of found) if (!set.has(f) && set.size < 5000) { set.add(f); store.data.playlist.push(f); }
+  const l = activeList();
+  if (l) addToList(l, found);
   changed();
-  return added;
+  return found.length;
 }
+
+/* ---------- Listas de reproducción ---------- */
+function activeList() {
+  const d = store.data;
+  return d.activeList ? d.lists.find((l) => l.id === d.activeList) || null : null;
+}
+function queue() { const l = activeList(); return l ? l.tracks : store.data.playlist; }
+function addToList(l, files) {
+  const set = new Set(l.tracks);
+  let n = 0;
+  for (const f of files) if (!set.has(f) && set.size < 2000) { set.add(f); l.tracks.push(f); n++; }
+  return n;
+}
+const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+function findList(name) {
+  const q = norm(String(name)).replace(/^(?:mi|la|una) /, '').replace(/^lista (?:de )?/, '').trim();
+  if (!q) return null;
+  const ls = store.data.lists;
+  return ls.find((l) => norm(l.name) === q) || ls.find((l) => norm(l.name).startsWith(q)) || ls.find((l) => norm(l.name).includes(q)) || null;
+}
+function createList(name, files) {
+  const n = cleanName(name) || `Lista ${store.data.lists.length + 1}`;
+  const exists = store.data.lists.find((l) => norm(l.name) === norm(n));
+  if (exists) { if (files) addToList(exists, files); return exists; }
+  const l = { id: uid(), name: capitalize(n), tracks: [] };
+  if (files) addToList(l, files);
+  store.data.lists.push(l);
+  return l;
+}
+/** Mueve un elemento de un arreglo de la posición `from` a `to`. */
+function moveItem(arr, from, to) {
+  if (from < 0 || from >= arr.length || to < 0 || to >= arr.length || from === to) return false;
+  const [x] = arr.splice(from, 1);
+  arr.splice(to, 0, x);
+  return true;
+}
+const byName = (a, b) => path.basename(a).localeCompare(path.basename(b), 'es', { numeric: true, sensitivity: 'base' });
 
 // Errores típicos del reconocimiento de voz que no cambian el sentido
 function voiceFix(t) {
@@ -466,6 +512,26 @@ function runCommand(text, voice = false) {
     case 'musicPrev':
       player('prev');
       return { ok: true, message: 'Anterior ⏮' };
+    case 'listPlay': {
+      const l = findList(c.name);
+      if (!l) return { ok: false, message: d.lists.length ? `No tengo una lista «${c.name}». Tus listas: ${d.lists.map((x) => x.name).join(', ')}.` : 'Todavía no tienes listas. Dime «crea una lista estudio» o créala en Música.', tab: 'musica' };
+      if (!l.tracks.length) { d.activeList = l.id; changed(); return { ok: false, message: `La lista «${l.name}» está vacía. Agrégale canciones con ➕.`, tab: 'musica' }; }
+      d.activeList = l.id;
+      changed();
+      setTimeout(() => player('play', 'music'), 300);
+      return { ok: true, message: `Poniendo tu lista «${l.name}» 🎶`, tab: 'musica' };
+    }
+    case 'listAll':
+      d.activeList = null;
+      changed();
+      setTimeout(() => player('play', 'music'), 300);
+      return { ok: true, message: 'Poniendo toda tu música 🎶', tab: 'musica' };
+    case 'listCreate': {
+      const l = createList(c.name);
+      d.activeList = l.id;
+      changed();
+      return { ok: true, message: `Creé la lista «${l.name}». Agrégale canciones con ➕ desde «Toda mi música».`, tab: 'musica' };
+    }
     case 'dj':
       d.settings.djMode = c.on;
       changed();
@@ -922,8 +988,48 @@ function handlers() {
     }
   });
   h('music:add', (paths) => addMusic((Array.isArray(paths) ? paths : []).map(String)));
-  h('music:remove', (p) => { store.data.playlist = store.data.playlist.filter((x) => x !== p); changed(); });
-  h('music:clear', () => { store.data.playlist = []; changed(); });
+  // En una lista, «quitar» la saca solo de esa lista; en toda tu música, de todas partes
+  h('music:remove', (p) => {
+    const l = activeList();
+    if (l) l.tracks = l.tracks.filter((x) => x !== p);
+    else {
+      store.data.playlist = store.data.playlist.filter((x) => x !== p);
+      for (const x of store.data.lists) x.tracks = x.tracks.filter((t) => t !== p);
+    }
+    changed();
+  });
+  h('music:clear', () => { store.data.playlist = []; for (const x of store.data.lists) x.tracks = []; changed(); });
+
+  h('list:create', (name, paths) => {
+    const files = Array.isArray(paths) ? paths.map(String).filter((f) => store.data.playlist.includes(f)) : null;
+    const l = createList(name, files);
+    if (!files) store.data.activeList = l.id; // lista nueva vacía: la abrimos para llenarla
+    changed();
+    return l.id;
+  });
+  h('list:select', (id) => { store.data.activeList = store.data.lists.some((l) => l.id === id) ? id : null; changed(); });
+  h('list:rename', (id, name) => { const l = store.data.lists.find((x) => x.id === id); const n = cleanName(name); if (l && n) { l.name = capitalize(n); changed(); } });
+  h('list:delete', (id) => {
+    store.data.lists = store.data.lists.filter((l) => l.id !== id);
+    if (store.data.activeList === id) store.data.activeList = null;
+    changed();
+  });
+  h('list:add', (id, paths) => {
+    const l = store.data.lists.find((x) => x.id === id);
+    if (!l) return 0;
+    const n = addToList(l, (Array.isArray(paths) ? paths : []).map(String).filter((f) => store.data.playlist.includes(f)));
+    changed();
+    return n;
+  });
+  // Ordenar: arrastrando (de una posición a otra) o de la A a la Z / Z a la A
+  h('list:move', (from, to) => { if (moveItem(queue(), +from, +to)) changed(); });
+  h('list:moveList', (from, to) => { if (moveItem(store.data.lists, +from, +to)) changed(); });
+  h('list:sort', (mode) => {
+    const q = queue();
+    q.sort(byName);
+    if (mode === 'za') q.reverse();
+    changed();
+  });
 
   h('onboard:done', (opts) => {
     store.data.settings.onboarded = true;
