@@ -14,7 +14,7 @@ const INVOKE = new Set([
   'mascot:drag', 'mascot:dragEnd', 'mascot:ignore', 'mascot:menu', 'mascot:toggle',
   'onboard:done', 'open:web', 'icons:apply', 'icons:remove',
   'note:add', 'note:update', 'note:delete', 'note:pin', 'note:toTask', 'note:open', 'note:close', 'note:size',
-  'tip:act', 'tip:later', 'tip:show',
+  'tip:act', 'tip:later', 'tip:show', 'player:ready',
   'voice:status', 'voice:download', 'voice:start', 'voice:stop', 'voice:end', 'voice:show',
   'app:quit',
 ]);

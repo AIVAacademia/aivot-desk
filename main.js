@@ -776,6 +776,9 @@ function handlers() {
   h('tip:later', tipLater);
   h('tip:show', () => showPanel('hoy'));
 
+  // El panel avisa que ya puede reproducir; si alguien abrió un archivo con AIVOT, lo ponemos
+  h('player:ready', () => { panelReady = true; const u = playUrl; playUrl = null; return u; });
+
   h('voice:status', () => ({ ready: voiceReady(), on: !!store.data.settings.voice, downloading: !!voiceDownload }));
   h('voice:download', async () => {
     try { await downloadVoice(); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
@@ -995,6 +998,40 @@ function organizeArg(argv) {
   return i >= 0 && argv[i + 1] ? argv[i + 1].replace(/^"|"$/g, '') : null;
 }
 
+/* ---------- «Abrir con AIVOT Desk» (doble clic en un audio o video) ---------- */
+/** Archivos de música o video que llegan al abrir AIVOT (Windows/Linux los pasan como argumentos). */
+function mediaArgs(argv) {
+  return argv.slice(1)
+    .map((a) => String(a).replace(/^"|"$/g, ''))
+    .filter((a) => a && !a.startsWith('-') && MEDIA_EXT.includes(path.extname(a).slice(1).toLowerCase()))
+    .map((a) => path.resolve(a))
+    .filter((a) => { try { return fs.statSync(a).isFile(); } catch { return false; } });
+}
+
+let pendingMedia = [];   // llegaron antes de que el panel estuviera listo
+let mediaTimer = null;
+let panelReady = false;
+let playUrl = null;      // la que el panel debe poner al estar listo
+
+/** Al elegir varios archivos, Windows abre AIVOT una vez por archivo: los juntamos y sonará el primero. */
+function openMedia(files) {
+  if (!files.length) return;
+  pendingMedia.push(...files);
+  clearTimeout(mediaTimer);
+  mediaTimer = setTimeout(flushMedia, 400);
+}
+
+function flushMedia() {
+  if (!store || !panel) return; // todavía arrancando: se reintenta al estar listo
+  const files = [...new Set(pendingMedia)];
+  pendingMedia = [];
+  if (!files.length) return;
+  addMusic(files);
+  playUrl = pathToFileURL(files[0]).href;
+  if (panelReady) { toPanel('player', { cmd: 'playFile', arg: playUrl }); playUrl = null; }
+  showPanel('musica');
+}
+
 function openOrganizer(dir) {
   if (setOrganizeDir(dir)) showPanel('ordenar');
   else showPanel();
@@ -1002,9 +1039,14 @@ function openOrganizer(dir) {
 
 app.on('second-instance', (_e, argv) => {
   const dir = organizeArg(argv);
+  const media = mediaArgs(argv);
   if (dir) openOrganizer(dir);
+  else if (media.length) openMedia(media);
   else showPanel();
 });
+
+// En Mac los archivos llegan por este evento (puede ser antes de que AIVOT termine de abrir)
+app.on('open-file', (e, file) => { e.preventDefault(); openMedia(mediaArgs(['', file])); });
 
 app.whenReady().then(() => {
   store = new Store(path.join(app.getPath('userData'), 'aivot.json'), DEFAULTS);
@@ -1018,6 +1060,8 @@ app.whenReady().then(() => {
   createTray();
 
   const startDir = organizeArg(process.argv);
+  openMedia(mediaArgs(process.argv));
+  if (pendingMedia.length) { clearTimeout(mediaTimer); mediaTimer = setTimeout(flushMedia, 400); }
   if (startDir) panel.webContents.once('did-finish-load', () => openOrganizer(startDir));
   // Primera vez: AIVOT se presenta
   else if (!store.data.settings.onboarded) mascot.webContents.once('did-finish-load', () => setTimeout(() => showPanel(), 1200)); // showPanel ya ignora si AIVOT se está cerrando

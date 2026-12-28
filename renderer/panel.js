@@ -397,7 +397,11 @@ aivot.on('voice', (m) => {
 // Si la voz está lista, la preparamos en segundo plano para que responda al instante
 refreshVoice().then((st) => { if (st.ready && st.on) setTimeout(() => AivotVoice.load().catch(() => {}), 4000); });
 
-aivot.invoke('state').then(render);
+aivot.invoke('state').then((s) => {
+  render(s);
+  // ¿Abrieron un audio o video con AIVOT? Suena en cuanto el panel está listo
+  aivot.invoke('player:ready').then((url) => { if (url) Player.playTrack(url); });
+});
 
 /* ---------- Música ---------- */
 let volumeSet = false;
@@ -482,7 +486,8 @@ $('#addFolder').addEventListener('click', async () => {
 for (const id of ['#setMusicFocus', '#setMusicFocus2']) $(id).addEventListener('change', (e) => aivot.invoke('settings:set', 'musicWithFocus', e.target.checked));
 
 aivot.on('player', ({ cmd, arg }) => {
-  if (cmd === 'play') Player.play(arg);
+  if (cmd === 'playFile') aivot.invoke('state').then((s) => { render(s); Player.playTrack(arg); });
+  else if (cmd === 'play') Player.play(arg);
   else if (cmd === 'pause') Player.pause();
   else if (cmd === 'toggle') Player.toggle();
   else if (cmd === 'next') Player.next();

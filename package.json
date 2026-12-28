@@ -1,7 +1,7 @@
 {
   "name": "aivot-desk",
   "productName": "AIVOT Desk",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "AIVOT, tu compañero de escritorio de AIVA Academia: foco, tareas, recordatorios, hábitos y orden de archivos.",
   "main": "main.js",
   "author": "AIVA Academia",
@@ -53,7 +53,37 @@
       "category": "public.app-category.productivity",
       "artifactName": "AIVOT-Desk-${version}-${arch}.${ext}",
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "AIVOT te escucha solo mientras lo mantienes presionado, para entender lo que le pides. Tu voz no sale de tu computadora."
+        "NSMicrophoneUsageDescription": "AIVOT te escucha solo mientras lo mantienes presionado, para entender lo que le pides. Tu voz no sale de tu computadora.",
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "Audio",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "CFBundleTypeExtensions": [
+              "mp3",
+              "m4a",
+              "aac",
+              "wav",
+              "ogg",
+              "oga",
+              "opus",
+              "flac"
+            ]
+          },
+          {
+            "CFBundleTypeName": "Video",
+            "CFBundleTypeRole": "Viewer",
+            "LSHandlerRank": "Alternate",
+            "CFBundleTypeExtensions": [
+              "mp4",
+              "m4v",
+              "mov",
+              "mkv",
+              "webm",
+              "ogv"
+            ]
+          }
+        ]
       }
     },
     "linux": {
