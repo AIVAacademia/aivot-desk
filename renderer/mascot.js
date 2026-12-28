@@ -107,9 +107,22 @@ hit.addEventListener('pointercancel', () => {
 });
 }
 badge.addEventListener('click', () => aivot.invoke('panel:toggle'));
-// No abrir archivos soltados encima de AIVOT
-window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => e.preventDefault());
+// Suéltale un audio o video encima a AIVOT y suena al instante
+let dragN = 0;
+const dragOn = (on) => { document.body.classList.toggle('dropping', on); if (on) aivot.invoke('mascot:ignore', false); };
+window.addEventListener('dragenter', (e) => { e.preventDefault(); if (++dragN === 1) dragOn(true); });
+window.addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; dragOn(false); } });
+window.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('drop', async (e) => {
+  e.preventDefault();
+  dragN = 0;
+  dragOn(false);
+  const paths = [...e.dataTransfer.files].map((f) => { try { return aivot.pathForFile(f); } catch { return ''; } }).filter(Boolean);
+  if (!paths.length) return;
+  const n = await aivot.invoke('media:drop', paths);
+  if (!n) aivot.invoke('mascot:nope');
+  over = null; // que vuelva a calcular si deja pasar los clics
+});
 window.addEventListener('contextmenu', (e) => { e.preventDefault(); aivot.invoke('mascot:menu'); });
 
 // Las zonas transparentes dejan pasar el clic a las ventanas de abajo

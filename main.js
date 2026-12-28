@@ -777,6 +777,17 @@ function handlers() {
   h('tip:show', () => showPanel('hoy'));
 
   // El panel avisa que ya puede reproducir; si alguien abrió un archivo con AIVOT, lo ponemos
+  // Audios o videos soltados sobre AIVOT o el panel: se agregan y suena el primero al instante
+  h('media:drop', (paths, opts) => {
+    const found = collectAudio((Array.isArray(paths) ? paths : []).map(String));
+    if (!found.length) return 0;
+    clearTimeout(mediaTimer);
+    pendingMedia = found;
+    flushMedia(!!(opts && opts.show));
+    setFlash('music', 2500);
+    return found.length;
+  });
+  h('mascot:nope', () => setFlash('alert', 1500));
   h('player:ready', () => { panelReady = true; const u = playUrl; playUrl = null; return u; });
 
   h('voice:status', () => ({ ready: voiceReady(), on: !!store.data.settings.voice, downloading: !!voiceDownload }));
@@ -1021,7 +1032,7 @@ function openMedia(files) {
   mediaTimer = setTimeout(flushMedia, 400);
 }
 
-function flushMedia() {
+function flushMedia(show = true) {
   if (!store || !panel) return; // todavía arrancando: se reintenta al estar listo
   const files = [...new Set(pendingMedia)];
   pendingMedia = [];
@@ -1029,7 +1040,7 @@ function flushMedia() {
   addMusic(files);
   playUrl = pathToFileURL(files[0]).href;
   if (panelReady) { toPanel('player', { cmd: 'playFile', arg: playUrl }); playUrl = null; }
-  showPanel('musica');
+  if (show) showPanel('musica');
 }
 
 function openOrganizer(dir) {

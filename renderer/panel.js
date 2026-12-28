@@ -426,9 +426,16 @@ function renderPlayer(i) {
   $('#pTitle').textContent = i.title || 'Nada sonando';
   $('#pSub').textContent = i.sub || 'Elige un sonido o agrega tu música';
   // Si suena un video, se ve en miniatura en lugar del 🎧
+  // (los dos platos viven siempre aquí: sacarlos de la página cortaría la reproducción)
   const art = $('#pArt');
-  if (i.video && !i.pip) { if (i.video.parentNode !== art) art.replaceChildren(i.video); art.classList.add('vid'); art.title = 'Clic para la ventana flotante'; }
-  else { art.classList.remove('vid'); art.title = ''; art.textContent = i.video && i.pip ? '📺' : icon; }
+  if (!art.querySelector('.ico')) art.replaceChildren(el('span', { class: 'ico' }), ...Player.decks);
+  const showVid = !!(i.video && !i.pip);
+  Player.decks.forEach((d) => { d.hidden = !(showVid && d === i.video); });
+  art.classList.toggle('vid', showVid);
+  art.title = showVid ? 'Clic para la ventana flotante' : '';
+  const ico = art.querySelector('.ico');
+  ico.hidden = showVid;
+  ico.textContent = i.video && i.pip ? '📺' : icon;
   $('#pPip').hidden = !i.video;
   $('#pPip').classList.toggle('on', !!i.pip);
   $('.player').classList.toggle('playing', i.playing);
@@ -506,8 +513,8 @@ window.addEventListener('dragenter', (e) => {
   e.preventDefault();
   if (++dragDepth !== 1) return;
   const music = activeTab() === 'musica';
-  $('#dropTitle').textContent = music ? 'Suelta tus canciones o carpetas' : 'Suelta la carpeta';
-  $('#dropSub').textContent = music ? 'Las agrego a tu música' : 'AIVOT te mostrará qué puede ordenar';
+  $('#dropTitle').textContent = music ? 'Suelta tus canciones, videos o carpetas' : 'Suelta un audio, video o carpeta';
+  $('#dropSub').textContent = music ? 'Los agrego a tu música y suena el primero' : 'Audios y videos suenan al instante · carpetas: AIVOT las ordena';
   $('#drop').hidden = false;
 });
 window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#drop').hidden = true; } });
@@ -518,9 +525,11 @@ window.addEventListener('drop', async (e) => {
   $('#drop').hidden = true;
   const paths = [...e.dataTransfer.files].map((f) => { try { return aivot.pathForFile(f); } catch { return ''; } }).filter(Boolean);
   if (!paths.length) return;
-  if (activeTab() === 'musica') {
-    const n = await aivot.invoke('music:add', paths);
-    reply(n ? { ok: true, message: `Agregué ${n} canción${n === 1 ? '' : 'es'} 🎶` } : { ok: false, message: 'Ahí no encontré audios ni videos (mp3, m4a, wav, flac, mp4, mkv…).' });
+  const isMedia = (p) => /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|webm|mp4|m4v|mov|mkv|ogv)$/i.test(p);
+  if (activeTab() === 'musica' || paths.some(isMedia)) {
+    const n = await aivot.invoke('media:drop', activeTab() === 'musica' ? paths : paths.filter(isMedia));
+    reply(n ? { ok: true, message: n === 1 ? 'Sonando ahora 🎶' : `Agregué ${n} y suena el primero 🎶` } : { ok: false, message: 'Ahí no encontré audios ni videos (mp3, m4a, wav, flac, mp4, mkv…).' });
+    if (n && activeTab() !== 'musica') go('musica');
     return;
   }
   if (await aivot.invoke('org:setDir', paths[0])) {

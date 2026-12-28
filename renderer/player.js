@@ -390,7 +390,7 @@
   function emitTime() { const i = info(); listeners.forEach((f) => f(i, 'time')); }
 
   global.Player = {
-    AMBIENTS, play, pause, toggle, next: () => next(), prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, setDJ, seek, info, pip,
+    AMBIENTS, play, pause, toggle, next: () => next(), prev, playTrack, playAmbient, setTracks, setVolume, setShuffle, setDJ, seek, info, pip, decks,
     onChange: (f) => listeners.push(f),
     get volume() { return volume; },
   };
