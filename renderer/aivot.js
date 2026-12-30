@@ -32,7 +32,9 @@
     .bang{fill:#FFC83D;font:900 22px system-ui,sans-serif}
     .note{fill:${C.eye};font:700 16px system-ui,sans-serif}.note.small{font-size:12px}
     .wave{fill:none;stroke:${C.eye};stroke-width:3;stroke-linecap:round}
-    .tip{fill:${C.eye};filter:drop-shadow(0 0 3px ${C.eye})}
+    .tip{fill:${C.eye};filter:drop-shadow(0 0 3px ${C.eye});transition:fill .5s}
+    .tip.on{animation:tipglow 1.4s ease-in-out infinite}
+    @keyframes tipglow{0%,100%{opacity:1}50%{opacity:.45}}
     .bulb circle{fill:#FFD84D;filter:drop-shadow(0 0 5px #FFD84D)}.bulb .base{fill:#C9D6EE}.bulb .rays{stroke:#FFD84D;stroke-width:2;stroke-linecap:round}`;
 
   /** Crea el SVG de AIVOT dentro de `el`. Devuelve un controlador. */
@@ -110,7 +112,28 @@
     if (opts.blink !== false) scheduleBlink();
     setExpr(opts.expr || 'normal');
 
-    return { setExpr, look, get expr() { return expr; }, destroy() { clearTimeout(blinkTimer); } };
+    // Luces de las antenitas: colores de las cuentas con correos sin leer (van alternando)
+    const tips = [...el.querySelectorAll('.tip')];
+    let lights = [];
+    let lightTimer = null;
+    let lightK = 0;
+    function paintLights() {
+      const c = lights.length ? lights[lightK % lights.length] : null;
+      tips.forEach((t) => {
+        t.style.fill = c || '';
+        t.style.filter = c ? `drop-shadow(0 0 4px ${c}) drop-shadow(0 0 2px ${c})` : '';
+        t.classList.toggle('on', !!c);
+      });
+    }
+    function setLights(colors, flash) {
+      const same = JSON.stringify(colors || []) === JSON.stringify(lights);
+      lights = (colors || []).slice();
+      if (!same) { lightK = 0; clearInterval(lightTimer); lightTimer = lights.length > 1 ? setInterval(() => { lightK++; paintLights(); }, 1400) : null; }
+      paintLights();
+      if (flash) { el.classList.remove('lightflash'); void el.offsetWidth; el.classList.add('lightflash'); setTimeout(() => el.classList.remove('lightflash'), 3200); }
+    }
+
+    return { setExpr, look, setLights, get expr() { return expr; }, destroy() { clearTimeout(blinkTimer); clearInterval(lightTimer); } };
   }
 
   global.AIVOT = { mount, COLORS: C };

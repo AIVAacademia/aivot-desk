@@ -147,6 +147,7 @@ function render(s) {
   $('#cRem').textContent = s.reminders.length || '';
   $('#cNotes').textContent = s.notes.length || '';
   renderNotes();
+  renderMail(s.mail);
   // Sugerencia de AIVOT
   $('#tipCard').hidden = !s.tip;
   if (s.tip) { $('#tipText').textContent = s.tip.text; $('#tipAct').textContent = s.tip.label; }
@@ -223,6 +224,9 @@ function render(s) {
   $('#setClock').checked = !!s.settings.notchClock;
   $('#setClockFmt').value = s.settings.clockFormat === '24' ? '24' : '12';
   $('#setTips').value = s.settings.tips || 'normal';
+  $('#setMailEvery').value = String(s.settings.mailEvery || 3);
+  $('#setMailSender').checked = s.settings.mailSender !== false;
+  $('#setMailNotify').checked = !!s.settings.mailNotify;
 
   // Ordenar
   $('#orgDir').textContent = s.settings.organizeDir;
@@ -464,7 +468,7 @@ function dragRow(li, idx, kind) {
     if (!dragFrom || dragFrom.kind !== kind) return;
     e.preventDefault(); e.stopPropagation();
     li.classList.remove('dragover');
-    if (dragFrom.idx !== idx) aivot.invoke(kind === 'list' ? 'list:moveList' : 'list:move', dragFrom.idx, idx);
+    if (dragFrom.idx !== idx) aivot.invoke(kind === 'list' ? 'list:moveList' : kind === 'mail' ? 'mail:move' : 'list:move', dragFrom.idx, idx);
     dragFrom = null;
   });
 }
@@ -676,3 +680,64 @@ $('#iconRemove').addEventListener('click', async () => {
   if (r.canceled) return;
   reply(r.ok ? { ok: true, message: `Quité el icono de «${r.dir}».` } : { ok: false, message: 'No pude quitar el icono: ' + r.error });
 });
+
+/* ---------- Correos sin leer ---------- */
+let MAIL = null;
+const agoShort = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
+function renderMail(m) {
+  if (!m) return;
+  MAIL = m;
+  // Tarjeta en «Hoy»: cuentas con correos sin leer o con problemas
+  const show = m.accounts.filter((a) => !a.paused && (a.unread > 0 || a.code === 'auth'));
+  $('#mailCard').hidden = !m.accounts.length;
+  $('#mailCheckNow').textContent = m.checking ? 'Revisando…' : 'Revisar ahora';
+  $('#mailList').replaceChildren(...(show.length ? show.map((a) => el('li', { title: a.email + ' · clic para abrirla', onclick: () => aivot.invoke('mail:open', a.id) },
+    el('i', { class: 'dot', style: `--c:${a.color}` }),
+    el('div', { class: 'txt' }, el('b', {}, a.label), a.code === 'auth' ? el('small', { class: 'bad' }, '⚠ Revisa la contraseña en Ajustes') : a.from ? el('small', {}, `Último de ${a.from}${a.subject ? ' · ' + a.subject : ''}`) : null),
+    a.unread ? el('span', { class: 'n', style: `--c:${a.color}` }, a.unread > 999 ? '999+' : String(a.unread)) : null))
+    : [el('li', { class: 'empty' }, `Todo leído ✨${m.lastCheck ? ' · revisado ' + agoShort(m.lastCheck) : ''}`)]));
+  // Ajustes: todas las cuentas
+  $('#mailAccts').replaceChildren(...m.accounts.map((a, n) => {
+    const li = el('li', { class: a.paused ? 'paused' : '' },
+      el('button', { class: 'dot big', style: `--c:${a.color}`, title: 'Cambiar color', onclick: () => pickColor(a) }),
+      el('div', { class: 'txt' }, el('b', { title: 'Clic para renombrar', onclick: async () => { const v = await askName('Nombre corto de la cuenta', a.label); if (v) aivot.invoke('mail:update', a.id, { label: v }); } }, a.label),
+        el('small', { class: a.code === 'auth' ? 'bad' : '' }, a.email + ' · ' + (a.paused ? 'en pausa' : a.error ? a.error : a.at ? `${a.unread} sin leer · ${agoShort(a.at)}` : 'revisando…'))),
+      a.code === 'auth' ? el('button', { class: 'btn small', onclick: async () => { const v = await askName(`Nueva contraseña de aplicación para ${a.email}`); if (v) reply(await aivot.invoke('mail:setPass', a.id, v)); } }, 'Arreglar') : null,
+      el('button', { class: 'icon', title: a.paused ? 'Reanudar' : 'Pausar', onclick: () => aivot.invoke('mail:update', a.id, { paused: !a.paused }) }, a.paused ? '▶' : '❚❚'),
+      el('button', { class: 'icon', title: 'Quitar cuenta', onclick: () => { if (confirm(`¿Quitar ${a.email} de AIVOT? (Tu correo no se toca.)`)) aivot.invoke('mail:remove', a.id); } }, '✕'));
+    dragRow(li, n, 'mail');
+    return li;
+  }));
+}
+let COLORS = [];
+aivot.invoke('mail:colors').then((c) => { COLORS = c; });
+function pickColor(a) {
+  const box = $('#pickList');
+  const close = () => { box.hidden = true; document.removeEventListener('mousedown', outside, true); };
+  const outside = (e) => { if (!box.contains(e.target)) close(); };
+  box.replaceChildren(el('b', {}, 'Color de la luz'), el('div', { class: 'swatches' }, ...COLORS.map((c) => el('button', { class: 'dot big' + (c === a.color ? ' on' : ''), style: `--c:${c}`, title: c, onclick: () => { close(); aivot.invoke('mail:update', a.id, { color: c }); } }))));
+  const r = event.target.getBoundingClientRect();
+  box.hidden = false;
+  box.style.top = Math.min(r.bottom + 4, innerHeight - box.offsetHeight - 8) + 'px';
+  box.style.left = Math.max(8, Math.min(r.left, innerWidth - box.offsetWidth - 8)) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', outside, true));
+}
+aivot.on('mail', renderMail);
+aivot.on('reply', (r) => reply(r));
+$('#mailCheckNow').addEventListener('click', () => aivot.invoke('mail:check'));
+$('#mailHelpBtn').addEventListener('click', () => { $('#mailHelp').hidden = !$('#mailHelp').hidden; });
+$('#mailGuide').addEventListener('click', () => aivot.invoke('mail:guide'));
+$('#mailForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#mailAddBtn');
+  btn.disabled = true;
+  btn.textContent = 'Conectando…';
+  const r = await aivot.invoke('mail:add', $('#mailEmail').value, $('#mailPass').value, $('#mailLabel').value);
+  btn.disabled = false;
+  btn.textContent = '＋ Conectar cuenta';
+  reply(r);
+  if (r.ok) { $('#mailEmail').value = ''; $('#mailPass').value = ''; $('#mailLabel').value = ''; $('#mailEmail').focus(); }
+});
+$('#setMailEvery').addEventListener('change', (e) => aivot.invoke('settings:set', 'mailEvery', +e.target.value));
+$('#setMailSender').addEventListener('change', (e) => aivot.invoke('settings:set', 'mailSender', e.target.checked));
+$('#setMailNotify').addEventListener('change', (e) => aivot.invoke('settings:set', 'mailNotify', e.target.checked));

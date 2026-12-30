@@ -10,6 +10,7 @@ const INVOKE = new Set([
   'org:choose', 'org:preview', 'org:apply', 'org:undo', 'org:open', 'org:setDir',
   'music:state', 'music:pick', 'music:add', 'music:remove', 'music:clear',
   'list:create', 'list:select', 'list:rename', 'list:delete', 'list:add', 'list:move', 'list:moveList', 'list:sort',
+  'mail:add', 'mail:setPass', 'mail:remove', 'mail:update', 'mail:move', 'mail:check', 'mail:open', 'mail:guide', 'mail:show', 'mail:colors',
   'settings:set',
   'panel:toggle', 'panel:hide',
   'mascot:drag', 'mascot:dragEnd', 'mascot:ignore', 'mascot:menu', 'mascot:toggle',
@@ -19,7 +20,7 @@ const INVOKE = new Set([
   'voice:status', 'voice:download', 'voice:start', 'voice:stop', 'voice:end', 'voice:show',
   'app:quit',
 ]);
-const EVENTS = new Set(['tick', 'cursor', 'state', 'goto', 'player', 'voice', 'note']);
+const EVENTS = new Set(['tick', 'cursor', 'state', 'goto', 'player', 'voice', 'note', 'mail', 'reply']);
 
 contextBridge.exposeInMainWorld('aivot', {
   invoke: (channel, ...args) => {

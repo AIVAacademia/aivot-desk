@@ -1,8 +1,7 @@
 'use strict';
 const {
   app, BrowserWindow, ipcMain, screen, Notification, Tray, Menu, globalShortcut,
-  dialog, shell, powerMonitor, nativeImage, protocol, net, session, systemPreferences,
-} = require('electron');
+  dialog, shell, powerMonitor, nativeImage, protocol, net, session, systemPreferences, safeStorage } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
@@ -11,6 +10,7 @@ const organizer = require('./src/organizer');
 const folderIcons = require('./src/folder-icons');
 const apps = require('./src/apps');
 const suggest = require('./src/suggest');
+const mail = require('./src/mail');
 const { parseCommand } = require('./src/parser');
 const { wordsToNumbers, dayKey, streak, formatWhen, uid, capitalize, norm } = require('./src/util');
 const h12 = () => store.data.settings.clockFormat !== '24';
@@ -33,6 +33,8 @@ const DEFAULTS = {
   playlist: [],      // toda tu música
   lists: [],         // tus listas: { id, name, tracks: [rutas] }
   activeList: null,  // la lista que suena (null = toda tu música)
+  mailAccounts: [],  // { id, email, label, color, paused } (la contraseña va cifrada aparte)
+  mailSecrets: {},   // id → contraseña de aplicación cifrada por el sistema
   notes: [],
   tipLog: {},
   settings: {
@@ -50,6 +52,9 @@ const DEFAULTS = {
     tips: 'normal',
     djMode: false,
     djSeconds: 8,
+    mailEvery: 3,
+    mailSender: true,
+    mailNotify: false,
     onboarded: false,
     folderIcons: true,
     focusGoal: 50,
@@ -189,6 +194,7 @@ function stateData() {
     library: d.playlist.length,
     lists: d.lists.map((l) => ({ id: l.id, name: l.name, count: l.tracks.length })),
     activeList: activeList() ? activeList().id : null,
+    mail: mailSummary(),
     platform: process.platform,
     version: app.getVersion(),
     icons: folderIcons.ICONS.map((i) => ({ id: i.id, name: i.name })),
@@ -363,6 +369,7 @@ const HELP = [
   '«nota: comprar tinta» · «nota rápida» (o Ctrl/⌘ + Shift + N)',
   '«modo DJ» (mezcla tus canciones) · «quita el modo DJ»',
   '«crea una lista estudio» · «pon mi lista estudio» · «pon toda mi música»',
+  '«¿tengo correos?» · «revisa mis correos»',
 ];
 
 // Único enlace externo que abre la app
@@ -512,6 +519,15 @@ function runCommand(text, voice = false) {
     case 'musicPrev':
       player('prev');
       return { ok: true, message: 'Anterior ⏮' };
+    case 'mailCheck': {
+      if (!d.mailAccounts.length) return { ok: false, message: 'Aún no conectaste correos. Agrégalos en ⚙ Ajustes → Correos.', tab: 'ajustes' };
+      checkMail(true).then(() => {
+        const m = mailSummary();
+        const parts = m.accounts.filter((a) => a.unread && !a.paused).map((a) => `${a.label}: ${a.unread}`);
+        toPanel('reply', { ok: true, message: m.total ? `Tienes ${m.total} correo${m.total === 1 ? '' : 's'} sin leer ✉️ (${parts.join(' · ')})` : 'No tienes correos sin leer ✨' });
+      });
+      return { ok: true, message: 'Revisando tus correos… ✉️', tab: 'hoy' };
+    }
     case 'listPlay': {
       const l = findList(c.name);
       if (!l) return { ok: false, message: d.lists.length ? `No tengo una lista «${c.name}». Tus listas: ${d.lists.map((x) => x.name).join(', ')}.` : 'Todavía no tienes listas. Dime «crea una lista estudio» o créala en Música.', tab: 'musica' };
@@ -740,6 +756,75 @@ function tipLater() {
   broadcast('tick', tickData());
 }
 
+/* ---------- Correos sin leer ---------- */
+const mailStatus = {};   // id → { unread, lastUid, from, subject, error, code, at }
+let mailBusy = false;
+let mailLastCheck = 0;
+let mailBaselined = new Set(); // cuentas ya revisadas en esta sesión (para no avisar de lo viejo)
+
+function encryptPass(pass) {
+  const p = String(pass).replace(/\s+/g, '');
+  if (safeStorage.isEncryptionAvailable()) return 'e:' + safeStorage.encryptString(p).toString('base64');
+  return 'p:' + Buffer.from(p).toString('base64'); // sin llavero del sistema (raro): al menos no queda a la vista
+}
+function decryptPass(v) {
+  if (!v) return '';
+  if (v.startsWith('e:')) return safeStorage.decryptString(Buffer.from(v.slice(2), 'base64'));
+  return Buffer.from(v.slice(2), 'base64').toString();
+}
+
+function mailSummary() {
+  const accounts = store.data.mailAccounts.map((a) => {
+    const st = mailStatus[a.id] || {};
+    return { id: a.id, email: a.email, label: a.label, color: a.color, paused: !!a.paused, unread: st.unread || 0, from: store.data.settings.mailSender ? st.from || '' : '', subject: store.data.settings.mailSender ? st.subject || '' : '', error: st.error || '', code: st.code || '', at: st.at || 0 };
+  });
+  const active = accounts.filter((a) => !a.paused && a.unread > 0);
+  return { accounts, total: active.reduce((n, a) => n + a.unread, 0), colors: active.map((a) => a.color), checking: mailBusy, lastCheck: mailLastCheck };
+}
+
+/** Revisa todas las cuentas (de a 3 a la vez). Si llegó algo nuevo, AIVOT parpadea. */
+async function checkMail(force) {
+  if (mailBusy || quitting) return;
+  const accs = store.data.mailAccounts.filter((a) => !a.paused);
+  if (!accs.length) return;
+  // si una clave quedó sin cifrar (sistema sin llavero) y ahora sí se puede, la ciframos
+  if (safeStorage.isEncryptionAvailable()) for (const [id, v] of Object.entries(store.data.mailSecrets)) if (v.startsWith('p:')) { store.data.mailSecrets[id] = encryptPass(decryptPass(v)); store.save(); }
+  if (!force && Date.now() - mailLastCheck < (store.data.settings.mailEvery || 3) * 60000) return;
+  mailBusy = true;
+  mailLastCheck = Date.now();
+  broadcast('mail', mailSummary());
+  const fresh = [];
+  await mail.pool(accs, 3, async (a) => {
+    const prev = mailStatus[a.id];
+    try {
+      const r = await mail.checkAccount(a.email, decryptPass(store.data.mailSecrets[a.id]), store.data.settings.mailSender);
+      if (mailBaselined.has(a.id) && prev && r.lastUid > (prev.lastUid || 0)) fresh.push({ a, r });
+      mailStatus[a.id] = { ...r, error: '', code: '', at: Date.now() };
+      mailBaselined.add(a.id);
+    } catch (e) {
+      mailStatus[a.id] = { ...(prev || {}), error: e.message || 'Error', code: e.code || 'error', at: Date.now() };
+    }
+  });
+  mailBusy = false;
+  const sum = mailSummary();
+  broadcast('mail', { ...sum, fresh: fresh.length > 0 });
+  sendState();
+  if (fresh.length) {
+    setFlash('alert', 1800);
+    if (store.data.settings.mailNotify) {
+      const f = fresh[0];
+      const who = f.r.from ? ` · ${f.r.from}` : '';
+      notify(fresh.length > 1 ? `✉️ Correos nuevos en ${fresh.length} cuentas` : `✉️ Correo nuevo en ${f.a.label}`, (f.r.subject || 'Tienes un correo nuevo') + who);
+    }
+  }
+  updateTray();
+}
+
+function mailLabel(email, label) {
+  const l = cleanName(label);
+  return l || capitalize(String(email).split('@')[0]).slice(0, 24);
+}
+
 /* ---------- Voz (sin internet, con Vosk) ---------- */
 const VOICE = {
   file: 'vosk-model-small-es-0.42.tar.gz',
@@ -854,6 +939,65 @@ function handlers() {
     return found.length;
   });
   h('mascot:nope', () => setFlash('alert', 1500));
+  // Correos: agregar (prueba la contraseña antes de guardarla), pausar, quitar, revisar…
+  h('mail:add', async (email, pass, label) => {
+    const e = String(email || '').trim().toLowerCase();
+    const p = String(pass || '').replace(/\s+/g, '');
+    if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(e)) return { ok: false, message: 'Escribe el correo completo, por ejemplo nombre@gmail.com.' };
+    if (!p) return { ok: false, message: 'Pega la contraseña de aplicación de 16 letras.' };
+    if (store.data.mailAccounts.some((a) => a.email === e)) return { ok: false, message: 'Esa cuenta ya está agregada.' };
+    if (store.data.mailAccounts.length >= 30) return { ok: false, message: 'Puedes tener hasta 30 cuentas.' };
+    try {
+      const r = await mail.checkAccount(e, p, store.data.settings.mailSender);
+      const a = { id: uid(), email: e, label: mailLabel(e, label), color: mail.nextColor(store.data.mailAccounts.map((x) => x.color)), paused: false };
+      store.data.mailAccounts.push(a);
+      store.data.mailSecrets[a.id] = encryptPass(p);
+      mailStatus[a.id] = { ...r, error: '', code: '', at: Date.now() };
+      mailBaselined.add(a.id);
+      changed();
+      broadcast('mail', mailSummary());
+      return { ok: true, message: `Listo: «${a.label}» conectada. ${r.unread ? `Tiene ${r.unread} sin leer.` : 'No tiene correos sin leer.'}` };
+    } catch (err) {
+      return { ok: false, message: err.code === 'auth' ? 'Google no aceptó esa contraseña. Usa una contraseña de aplicación (16 letras), no tu contraseña normal, y revisa que el correo esté bien escrito.' : err.message };
+    }
+  });
+  h('mail:setPass', async (id, pass) => {
+    const a = store.data.mailAccounts.find((x) => x.id === id);
+    const p = String(pass || '').replace(/\s+/g, '');
+    if (!a || !p) return { ok: false, message: 'Falta la contraseña.' };
+    try {
+      const r = await mail.checkAccount(a.email, p, store.data.settings.mailSender);
+      store.data.mailSecrets[a.id] = encryptPass(p);
+      mailStatus[a.id] = { ...r, error: '', code: '', at: Date.now() };
+      changed();
+      broadcast('mail', mailSummary());
+      return { ok: true, message: `«${a.label}» vuelve a funcionar ✅` };
+    } catch (err) { return { ok: false, message: err.message }; }
+  });
+  h('mail:remove', (id) => {
+    store.data.mailAccounts = store.data.mailAccounts.filter((a) => a.id !== id);
+    delete store.data.mailSecrets[id];
+    delete mailStatus[id];
+    changed();
+    broadcast('mail', mailSummary());
+    updateTray();
+  });
+  h('mail:update', (id, patch) => {
+    const a = store.data.mailAccounts.find((x) => x.id === id);
+    if (!a || !patch) return;
+    if (typeof patch.label === 'string' && cleanName(patch.label)) a.label = cleanName(patch.label);
+    if (typeof patch.color === 'string' && mail.COLORS.includes(patch.color)) a.color = patch.color;
+    if (typeof patch.paused === 'boolean') a.paused = patch.paused;
+    changed();
+    broadcast('mail', mailSummary());
+  });
+  h('mail:move', (from, to) => { if (moveItem(store.data.mailAccounts, +from, +to)) { changed(); broadcast('mail', mailSummary()); } });
+  h('mail:check', async () => { await checkMail(true); return mailSummary(); });
+  h('mail:open', (id) => { const a = store.data.mailAccounts.find((x) => x.id === id); if (a) shell.openExternal(mail.webUrl(a.email)); });
+  h('mail:guide', () => shell.openExternal('https://myaccount.google.com/apppasswords'));
+  h('mail:show', () => showPanel('hoy'));
+  h('mail:colors', () => mail.COLORS);
+
   h('player:ready', () => { panelReady = true; const u = playUrl; playUrl = null; return u; });
 
   h('voice:status', () => ({ ready: voiceReady(), on: !!store.data.settings.voice, downloading: !!voiceDownload }));
@@ -931,7 +1075,8 @@ function handlers() {
   h('org:open', () => shell.openPath(path.join(organizeDir(), organizer.TARGET)).then((e) => (e ? shell.openPath(organizeDir()) : null)));
 
   h('settings:set', (key, value) => {
-    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice', 'tips', 'djMode', 'djSeconds'].includes(key)) return;
+    if (!['autoHide', 'autoBreak', 'launchAtLogin', 'focusGoal', 'musicWithFocus', 'musicVolume', 'folderIcons', 'notchClock', 'clockFormat', 'voice', 'tips', 'djMode', 'djSeconds', 'mailEvery', 'mailSender', 'mailNotify'].includes(key)) return;
+    if (key === 'mailEvery' && ![2, 3, 5, 10, 15].includes(value)) return;
     if (key === 'djSeconds' && ![4, 8, 12].includes(value)) return;
     if (key === 'tips' && !['off', 'pocas', 'normal'].includes(value)) return;
     if (key === 'tips' && value === 'off' && tip) tip = null;
@@ -1200,6 +1345,9 @@ app.whenReady().then(() => {
   }, 250);
   every(checkReminders, 5000);
   every(checkTips, TIPS_NOW ? 2000 : 30000);
+  every(() => checkMail(false), 30000);
+  setTimeout(() => checkMail(true), 6000);
+  powerMonitor.on('resume', () => setTimeout(() => checkMail(true), 8000));
   checkReminders();
 
   // Los ojos siguen al cursor

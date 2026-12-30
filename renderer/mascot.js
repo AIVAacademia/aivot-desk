@@ -134,3 +134,21 @@ window.addEventListener('mousemove', (e) => {
     aivot.invoke('mascot:ignore', !now);
   }
 });
+
+// Correos sin leer: antenitas del color de cada cuenta y un sobrecito con el total
+const mailEl = document.getElementById('mail');
+let mailColors = [];
+let mailK = 0;
+function showMail(m, fresh) {
+  const total = m ? m.total : 0;
+  mailColors = m ? m.colors : [];
+  mailEl.classList.toggle('on', total > 0);
+  document.getElementById('mailN').textContent = total > 99 ? '99+' : String(total);
+  mailEl.title = total ? `${total} correo${total === 1 ? '' : 's'} sin leer · clic para verlos` : '';
+  bot.setLights(mailColors, !!fresh);
+  if (fresh) { mailEl.classList.remove('bump'); void mailEl.offsetWidth; mailEl.classList.add('bump'); }
+}
+setInterval(() => { mailK++; if (mailColors.length) mailEl.style.setProperty('--mc', mailColors[mailK % mailColors.length]); }, 1400);
+aivot.on('mail', (m) => showMail(m, m.fresh));
+aivot.on('state', (s) => { if (s.mail) showMail(s.mail, false); });
+mailEl.addEventListener('click', () => aivot.invoke('mail:show'));

@@ -171,6 +171,9 @@ function parseCommand(input, now = new Date()) {
     return { type: 'organize', target };
   }
 
+  // Correos: «¿tengo correos?», «revisa mis correos», «hay correos nuevos»
+  if (/\b(?:correo|correos|mail|mails|email|emails|gmail)\b/.test(n) && /^(?:tengo|hay|revisa|revisar|chequea|mira|cuantos|algun|tienes|ver|me llego|llego|llegaron)\b/.test(n.replace(/^[¿¡\s]+/, '').replace(/^(?:(?:oye|hola|aivot),? )+/, ''))) return { type: 'mailCheck' };
+
   // Listas: «crea una lista estudio», «pon mi lista estudio», «pon toda mi música»
   const lc = /^(?:crea|crear|creame|haz|hacer|nueva)(?: una)?(?: nueva)? (?:lista|playlist)(?: de reproduccion)?(?: (?:llamada|que se llame|de nombre))? (.+)$/.exec(n);
   if (lc) return { type: 'listCreate', name: t.o.slice(t.o.length - lc[1].length).trim() };

@@ -35,6 +35,10 @@
         <p id="tipText"></p>
         <div class="row"><button class="btn primary small" id="tipAct"></button><button class="btn ghost small" id="tipLater">Ahora no</button></div>
       </div>
+      <div class="card mailcard" id="mailCard" hidden>
+        <div class="mailhead"><span class="k">✉️ Correos sin leer</span><button class="link" id="mailCheckNow">Revisar ahora</button></div>
+        <ul class="maillist" id="mailList"></ul>
+      </div>
       <div class="card timer">
         <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="prog" id="ring"/></svg>
           <div class="ringIn"><div id="tLabel" class="tlabel">¿Arrancamos?</div><div id="tTime" class="ttime">25:00</div></div>
@@ -164,6 +168,32 @@
         <label>Formato de hora <select id="setClockFmt" class="sel"><option value="12">12 horas (3:30 p. m.)</option><option value="24">24 horas (15:30)</option></select></label>
         <label>Sugerencias de AIVOT <select id="setTips" class="sel"><option value="normal">Normales (cada 45 min como máximo)</option><option value="pocas">Pocas (cada 90 min como máximo)</option><option value="off">Apagadas</option></select></label>
         <label>Meta diaria de foco <input type="number" id="setGoal" min="10" max="600" step="5" class="num"> min</label>
+      </div>
+      <div class="card" id="mailSet">
+        <span class="k">Correos (Gmail)</span>
+        <p class="hint">Cuando tengas correos sin leer, las antenitas de AIVOT se encienden con el color de esa cuenta y aparece un sobrecito ✉ con el número. AIVOT solo cuenta los correos: no los abre, no los marca como leídos y nada sale de tu computadora.</p>
+        <ul class="maillist set" id="mailAccts"></ul>
+        <form id="mailForm" class="mailform">
+          <input id="mailEmail" type="email" placeholder="tucorreo@gmail.com" autocomplete="off" required>
+          <input id="mailPass" type="password" placeholder="Contraseña de aplicación (16 letras)" autocomplete="off" required>
+          <input id="mailLabel" placeholder="Nombre corto (opcional): Personal, Ventas…" maxlength="24" autocomplete="off">
+          <div class="row"><button class="btn primary" id="mailAddBtn">＋ Conectar cuenta</button><button type="button" class="link" id="mailHelpBtn">¿Cómo saco la contraseña?</button></div>
+        </form>
+        <div class="mailhelp" id="mailHelp" hidden>
+          <b>Contraseña de aplicación de Google</b> (una por cada cuenta, ~2 minutos)
+          <ol>
+            <li>En esa cuenta, activa la <b>verificación en 2 pasos</b> (si aún no la tienes).</li>
+            <li>Abre <button type="button" class="link" id="mailGuide">myaccount.google.com/apppasswords</button> con esa cuenta.</li>
+            <li>Escribe «AIVOT» como nombre y toca <b>Crear</b>.</li>
+            <li>Copia las 16 letras que te muestra y pégalas aquí arriba.</li>
+          </ol>
+          <small>No es tu contraseña normal: es una clave solo para AIVOT que puedes borrar cuando quieras desde esa misma página. Si tu cuenta es del trabajo o colegio, puede que el administrador no lo permita.</small>
+        </div>
+        <div class="row mailopts">
+          <label>Revisar cada <select id="setMailEvery" class="sel"><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option></select></label>
+        </div>
+        <label class="opt"><input type="checkbox" id="setMailSender"> Mostrar de quién es el último correo</label>
+        <label class="opt"><input type="checkbox" id="setMailNotify"> Avisarme también con una notificación de Windows</label>
       </div>
       <div class="card" id="voiceCard">
         <span class="k">Voz</span>
